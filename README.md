@@ -26,6 +26,20 @@ adb install -r lhcar-controller-<version>.apk
 3. Left stick: forward/back. Right stick: steering. **Speed** toggles slow/fast.
    **WiFi** picks a different network. **Log** shows what the app is doing, which helps if something isn't working.
 
+### Game controller
+
+Pair a controller (for example an Xbox Series X|S controller) with the phone over Bluetooth before or while
+the app is open; 🎮 appears in the status bar when one is connected. The on-screen sticks follow it.
+
+| Control | Action |
+|---|---|
+| Left stick / D-pad left-right | Steering |
+| Right trigger / left trigger | Forward / reverse (right stick up/down also works) |
+| **Y** | Toggle slow/fast |
+| **B** | Emergency stop: stays stopped until every stick and trigger is released |
+
+A finger on an on-screen stick overrides the controller for that axis. If the controller disconnects, the car stops.
+
 ### Why it should stay connected
 
 The original app used whatever network the phone happened to be on. The car's WiFi has no internet,

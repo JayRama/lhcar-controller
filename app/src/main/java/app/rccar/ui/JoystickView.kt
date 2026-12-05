@@ -19,6 +19,16 @@ class JoystickView(context: Context, val horizontal: Boolean, private val label:
     @Volatile var releasedAt = 0L
         private set
 
+    /** Position shown when no finger is on the stick (e.g. a game controller's value). Display only. */
+    private var external = 0f
+
+    fun showExternal(v: Float) {
+        if (v != external) {
+            external = v
+            if (!touching) invalidate()
+        }
+    }
+
     private var pointerId = -1
     private val d = resources.displayMetrics.density
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55FFFFFF; style = Paint.Style.FILL }
@@ -73,10 +83,11 @@ class JoystickView(context: Context, val horizontal: Boolean, private val label:
         val round = r + 4 * d
         canvas.drawRoundRect(rect, round, round, track)
         canvas.drawRoundRect(rect, round, round, outline)
-        val off = value / 100f * travel
+        val shown = if (touching) value else external
+        val off = shown / 100f * travel
         val kx = if (horizontal) cx + off else cx
         val ky = if (horizontal) cy else cy - off
-        canvas.drawCircle(kx, ky, r, if (touching) knobActive else knob)
+        canvas.drawCircle(kx, ky, r, if (touching || external != 0f) knobActive else knob)
         canvas.drawText(label, cx, if (horizontal) cy - r - 10 * d else 16 * d, text)
     }
 }

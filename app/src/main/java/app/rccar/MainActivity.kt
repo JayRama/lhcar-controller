@@ -6,12 +6,15 @@ import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.hardware.input.InputManager
 import android.net.Network
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -73,11 +76,30 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private val logLines = ArrayDeque<String>()
     private val logger = Logger { log(it) }
 
+    private val gamepad: GamepadInput = GamepadInput(
+        onToggleSpeed = { runOnUiThread { toggleSpeed() } },
+        onChange = {
+            steering.showExternal(gamepad.steer)
+            throttle.showExternal(gamepad.throttle)
+        },
+    )
+    private val inputDevices = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) {
+            if (GamepadInput.isGamepad(android.view.InputDevice.getDevice(deviceId))) log("Controller connected")
+        }
+        override fun onInputDeviceRemoved(deviceId: Int) {
+            gamepad.reset() // a disconnected controller must not leave the car driving
+            log("Controller disconnected")
+        }
+        override fun onInputDeviceChanged(deviceId: Int) {}
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         buildUi()
         wifi = WifiLink(this, this)
+        getSystemService(InputManager::class.java).registerInputDeviceListener(inputDevices, null)
         startControlLoop()
         startStatusLoop()
         val missing = permissionsNeeded().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
@@ -116,11 +138,13 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     override fun onStop() {
         super.onStop()
         foreground = false
+        gamepad.reset()
         stopDriver()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        getSystemService(InputManager::class.java).unregisterInputDeviceListener(inputDevices)
         stopDriver()
         wifi.release()
         jpegView.shutdown()
@@ -234,16 +258,32 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
 
     override fun onJpeg(data: ByteArray, off: Int, len: Int) = jpegView.submit(data, off, len)
 
-    /** Same behaviour as the original: send every 70 ms while a stick is held, and for 3 s after release. */
+    /**
+     * Same behaviour as the original: send every 70 ms while a stick (or the controller) is in use, and for
+     * 3 s after release. A finger on an on-screen stick overrides the controller for that axis.
+     */
     private fun startControlLoop() = scope.launch(Dispatchers.Default) {
         while (isActive) {
             delay(70)
             val d = driver ?: continue
             val now = System.currentTimeMillis()
             val active = throttle.touching || steering.touching ||
-                now - maxOf(throttle.releasedAt, steering.releasedAt) < 3000
-            if (active) d.sendControl(WlFrame.build(steering.value, throttle.value, 0f, speedLevel))
+                now - maxOf(throttle.releasedAt, steering.releasedAt) < 3000 || gamepad.isActive(now)
+            val steer = if (steering.touching) steering.value else gamepad.steer
+            val thr = if (throttle.touching) throttle.value else gamepad.throttle
+            if (active) d.sendControl(WlFrame.build(steer, thr, 0f, speedLevel))
         }
+    }
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean =
+        gamepad.onMotion(ev) || super.dispatchGenericMotionEvent(ev)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        gamepad.onKey(event) || super.dispatchKeyEvent(event)
+
+    private fun toggleSpeed() {
+        speedLevel = 1 - speedLevel
+        speedButton.text = if (speedLevel == 0) "Speed: slow" else "Speed: fast"
     }
 
     private fun startStatusLoop() = scope.launch {
@@ -253,11 +293,12 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
             val d = driver
             val fps = if (d != null) d.framesReceived - lastFrames else 0
             lastFrames = d?.framesReceived ?: 0
+            val pad = if (GamepadInput.connectedName() != null) "  🎮" else ""
             status.text = when {
                 d == null -> wifiText.ifEmpty { "Not connected" }
                 d.framesReceived == 0L -> "${d.name}: connecting video…"
                 else -> "${d.name}: $fps fps"
-            }
+            } + pad
         }
     }
 
@@ -299,10 +340,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         }
         status = TextView(this).apply { setTextColor(Color.WHITE); textSize = 15f; text = "Starting…" }
         bar.addView(status, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        speedButton = smallButton("Speed: slow") {
-            speedLevel = 1 - speedLevel
-            speedButton.text = if (speedLevel == 0) "Speed: slow" else "Speed: fast"
-        }
+        speedButton = smallButton("Speed: slow") { toggleSpeed() }
         bar.addView(speedButton)
         bar.addView(smallButton("Log") { logView.visibility = if (logView.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
         bar.addView(smallButton("WiFi") { showWifiPicker() })
