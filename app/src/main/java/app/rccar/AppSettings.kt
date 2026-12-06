@@ -61,6 +61,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("vr_mode", false)
         set(v) = prefs.edit().putBoolean("vr_mode", v).apply()
 
+    /** Fade the on-screen sticks out while a game controller is in use. */
+    var autoHideSticks: Boolean
+        get() = prefs.getBoolean("auto_hide_sticks", true)
+        set(v) = prefs.edit().putBoolean("auto_hide_sticks", v).apply()
+
     val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 
     companion object {

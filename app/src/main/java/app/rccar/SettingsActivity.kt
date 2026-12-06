@@ -137,6 +137,8 @@ class SettingsActivity : Activity() {
         ) { settings.vrMode = it }
 
         section("Touch controls")
+        toggle("Hide sticks while using a controller", "They come back when you touch the screen",
+            settings.autoHideSticks) { settings.autoHideSticks = it }
         toggle("Right-hand mode", "Throttle on the right, steering on the left", settings.rightHandMode) {
             settings.rightHandMode = it
         }

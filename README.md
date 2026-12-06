@@ -61,7 +61,8 @@ Every button action (speed, emergency stop, open settings, snapshot, zoom) can b
 **Test your controller** at the top of Settings shows live steering / throttle bars and the last button
 pressed, using the current settings, so you can check a new pad without the car.
 
-A finger on an on-screen stick overrides the controller for that axis. If the controller disconnects, the car stops.
+A finger on an on-screen stick overrides the controller for that axis. The on-screen sticks fade out while
+the controller is in use and come back when you touch the screen (this can be turned off in Settings). If the controller disconnects, the car stops.
 
 ### Why it should stay connected
 

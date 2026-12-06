@@ -84,6 +84,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     @Volatile private var videoHeight = 0
     private var snapshotBusy = false
     private var zoom = 1f
+    private var sticksShown = true
     private lateinit var topBar: LinearLayout
     private lateinit var exitVr: Button
     @Volatile private var lastVideoIsH264 = false
@@ -361,11 +362,34 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         }
     }
 
-    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean =
-        gamepad.onMotion(ev) || super.dispatchGenericMotionEvent(ev)
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (!gamepad.onMotion(ev)) return super.dispatchGenericMotionEvent(ev)
+        if (gamepad.steer != 0f || gamepad.throttle != 0f) setSticksShown(false)
+        return true
+    }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        gamepad.onKey(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!gamepad.onKey(event)) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) setSticksShown(false)
+        return true
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) setSticksShown(true)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /**
+     * The on-screen sticks fade out while a game controller is being used (if enabled in Settings) and come
+     * back as soon as the screen is touched. They keep working while faded: a touch on one still drives.
+     */
+    private fun setSticksShown(shown: Boolean) {
+        if (!shown && !settings.autoHideSticks) return
+        if (shown == sticksShown) return
+        sticksShown = shown
+        val a = if (shown) 1f else 0f
+        for (v in listOf(throttle, steering)) v.animate().alpha(a).setDuration(if (shown) 150 else 400).start()
+    }
 
     /** Picks up changes made in [SettingsActivity]. */
     private fun applySettings() {
@@ -378,6 +402,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         if (speedLevel >= speedLevels) speedLevel = speedLevels - 1
         showSpeed()
         placeSticks(swapped = settings.rightHandMode)
+        if (!settings.autoHideSticks) setSticksShown(true)
         applyVideoTransform()
     }
 
