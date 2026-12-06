@@ -78,6 +78,9 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     @Volatile private var videoHeight = 0
     private var snapshotBusy = false
     private var zoom = 1f
+    private lateinit var tilt: TiltInput
+    private lateinit var tiltButton: Button
+    @Volatile private var tiltOn = false
     private lateinit var zoomBadge: TextView
 
     private val h264 = H264Decoder(
@@ -104,7 +107,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
 
     private val gamepad: GamepadInput = GamepadInput(
         onChange = {
-            steering.showExternal(gamepad.steer)
+            steering.showExternal(if (gamepad.steer == 0f && tiltOn) tilt.steer else gamepad.steer)
             throttle.showExternal(gamepad.throttle)
         },
         onAction = { a -> runOnUiThread { onControllerAction(a) } },
@@ -126,6 +129,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         settings = AppSettings(this)
         snapshots = Snapshots(this)
+        tilt = TiltInput(this, { display }) { v -> if (gamepad.steer == 0f) steering.showExternal(v) }
         shutter.load(MediaActionSound.SHUTTER_CLICK)
         buildUi()
         wifi = WifiLink(this, this)
@@ -163,6 +167,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         super.onStart()
         foreground = true
         applySettings()
+        if (tiltOn) tilt.start()
         carIp?.let { startDriver(it) }
     }
 
@@ -170,6 +175,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         super.onStop()
         foreground = false
         gamepad.reset()
+        tilt.stop()
         stopDriver()
     }
 
@@ -330,9 +336,15 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
             delay(70)
             val d = driver ?: continue
             val now = System.currentTimeMillis()
+            val tiltSteer = if (tiltOn) tilt.steer else 0f
             val active = throttle.touching || steering.touching ||
-                now - maxOf(throttle.releasedAt, steering.releasedAt) < 3000 || gamepad.isActive(now)
-            val steer = trimSteer(if (steering.touching) steering.value else gamepad.steer, steerTrim)
+                now - maxOf(throttle.releasedAt, steering.releasedAt) < 3000 || gamepad.isActive(now) || tiltSteer != 0f
+            val raw = when {
+                steering.touching -> steering.value
+                gamepad.steer != 0f -> gamepad.steer
+                else -> tiltSteer
+            }
+            val steer = trimSteer(raw, steerTrim)
             val thr = limitThrottle(if (throttle.touching) throttle.value else gamepad.throttle, throttleLimit)
             if (active) d.sendControl(WlFrame.build(steer, thr, 0f, speedLevel))
         }
@@ -381,6 +393,18 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         val t = VideoTransform(flip = settings.flipVideo, zoom = zoom)
         videoView.transform = t
         jpegView.transform = t
+    }
+
+    /** Tilt-to-steer on/off (the on-screen steering stick and the controller still take over when used). */
+    private fun setTilt(on: Boolean) {
+        if (on && !tilt.available) {
+            Toast.makeText(this, "This phone has no tilt sensor", Toast.LENGTH_SHORT).show()
+            return
+        }
+        tiltOn = on
+        tiltButton.text = if (on) "Tilt ✓" else "Tilt"
+        if (on) tilt.start() else tilt.stop()
+        if (!on) steering.showExternal(gamepad.steer)
     }
 
     private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
@@ -454,6 +478,8 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         bar.addView(speedButton)
         bar.addView(smallButton("Log") { logView.visibility = if (logView.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
         bar.addView(smallButton("WiFi") { showWifiPicker() })
+        tiltButton = smallButton("Tilt") { setTilt(!tiltOn) }
+        bar.addView(tiltButton)
         bar.addView(smallButton("📷") { takeSnapshot() })
         bar.addView(smallButton("⚙") { openSettings() })
         root.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))

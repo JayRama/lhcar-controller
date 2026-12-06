@@ -24,6 +24,7 @@ adb install -r lhcar-controller-<version>.apk
 2. Pick the car's WiFi from the list (likely car networks are marked 🚗). Android shows a "connect to device" dialog; tap Connect.
    The app remembers the network, so next time it connects by itself.
 3. Left stick: forward/back. Right stick: steering (swap them with **Settings → Right-hand mode**).
+   **Tilt** steers by turning the phone like a steering wheel (the steering stick still overrides it).
    **Speed** toggles slow/fast (or slow/medium/fast with **Settings → Speed steps**).
    **WiFi** picks a different network. **Log** shows what the app is doing, which helps if something isn't working.
 
