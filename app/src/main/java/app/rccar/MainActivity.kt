@@ -349,8 +349,8 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
                 gamepad.steer != 0f -> gamepad.steer
                 else -> tiltSteer
             }
-            val steer = trimSteer(raw, steerTrim)
             val thr = limitThrottle(if (throttle.touching) throttle.value else gamepad.throttle, throttleLimit)
+            val steer = trimSteer(raw, steerTrim, thr)
             if (active) d.sendControl(WlFrame.build(steer, thr, 0f, speedLevel))
         }
     }

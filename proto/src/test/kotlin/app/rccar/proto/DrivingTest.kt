@@ -4,11 +4,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DrivingTest {
-    @Test fun trimShiftsAndClamps() {
-        assertEquals(10f, trimSteer(0f, 10), 0f)
-        assertEquals(-5f, trimSteer(0f, -5), 0f)
-        assertEquals(100f, trimSteer(95f, 10), 0f)
-        assertEquals(MAX_TRIM.toFloat(), trimSteer(0f, 99), 0f) // trim itself is capped
+    @Test fun trimShiftsAndClampsWhileDriving() {
+        assertEquals(10f, trimSteer(0f, 10, 50f), 0f)
+        assertEquals(-5f, trimSteer(0f, -5, -30f), 0f) // reversing too
+        assertEquals(100f, trimSteer(95f, 10, 100f), 0f)
+        assertEquals(MAX_TRIM.toFloat(), trimSteer(0f, 99, 100f), 0f) // trim itself is capped
+    }
+
+    @Test fun noTrimWhenStopped() {
+        // Idle frames must be a true centre so the steering isn't left holding an offset.
+        assertEquals(0f, trimSteer(0f, 10, 0f), 0f)
+        assertEquals(40f, trimSteer(40f, 10, 0f), 0f) // steering in place: as asked, no offset
     }
 
     @Test fun speedLevelsCycle() {

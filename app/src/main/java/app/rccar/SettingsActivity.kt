@@ -149,7 +149,8 @@ class SettingsActivity : Activity() {
             description = { if (it == 3) "For cars that have a third speed (the official app offers it on some boards)" else null },
             current = settings.speedLevels,
         ) { settings.speedLevels = it }
-        slider("Steering trim", "If the car pulls to one side when going straight, nudge it the other way",
+        slider("Steering trim", "If the car pulls to one side when going straight, nudge it the other way " +
+            "(applied only while driving, so the steering rests centred when stopped)",
             -MAX_TRIM, MAX_TRIM, 2, settings.steerTrim,
             { if (it == 0) "Centre" else if (it < 0) "${-it} % left" else "$it % right" }) { settings.steerTrim = it }
         slider("Max throttle", "Limits top speed for all controls (touch and controller)", 20, 100, 10,
@@ -192,8 +193,9 @@ class SettingsActivity : Activity() {
     }
 
     private fun updateTest() {
-        steerMeter.show(trimSteer(testInput.steer, settings.steerTrim))
-        throttleMeter.show(limitThrottle(testInput.throttle, settings.throttleLimit))
+        val thr = limitThrottle(testInput.throttle, settings.throttleLimit)
+        steerMeter.show(trimSteer(testInput.steer, settings.steerTrim, thr))
+        throttleMeter.show(thr)
     }
 
     private fun lastButton(text: String) {
