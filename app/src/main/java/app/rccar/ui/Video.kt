@@ -4,12 +4,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.graphics.SurfaceTexture
 import android.os.Build
 import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
 import java.nio.ByteBuffer
@@ -169,6 +172,8 @@ class JpegView(context: Context) : View(context) {
     private val dst = Rect()
     @Volatile private var running = true
     private var recycleBuf: ByteArray? = null
+    var transform = VideoTransform()
+        set(v) { field = v; invalidate() }
 
     private val decoder = Thread({
         var spare = ByteArray(0)
@@ -216,8 +221,59 @@ class JpegView(context: Context) : View(context) {
         val w = (bmp.width * s).toInt()
         val h = (bmp.height * s).toInt()
         dst.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
+        canvas.save()
+        canvas.concat(transform.matrix(width.toFloat(), height.toFloat()))
         canvas.drawBitmap(bmp, null, dst, paint)
+        canvas.restore()
     }
+}
+
+/**
+ * How the picture is shown: [flip] turns it 180° (for cameras mounted upside down).
+ * Shared by both video views so MJPEG and H.264 cars behave the same.
+ */
+data class VideoTransform(val flip: Boolean = false) {
+    /** Matrix for a view of [w] x [h] showing the picture fitted to the whole view. */
+    fun matrix(w: Float, h: Float): Matrix = Matrix().apply {
+        if (flip) postRotate(180f, w / 2, h / 2)
+    }
+}
+
+/**
+ * Shows the H.264 decoder output. A TextureView (rather than a SurfaceView) so the picture can be
+ * transformed ([VideoTransform]) and read back for snapshots.
+ */
+class H264View(context: Context, private val decoder: H264Decoder) : TextureView(context), TextureView.SurfaceTextureListener {
+    private var surface: Surface? = null
+    var transform = VideoTransform()
+        set(v) { field = v; applyTransform() }
+
+    init {
+        surfaceTextureListener = this
+    }
+
+    private fun applyTransform() = setTransform(transform.matrix(width.toFloat(), height.toFloat()))
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        applyTransform()
+    }
+
+    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+        surface = Surface(st).also { decoder.setSurface(it) }
+        applyTransform()
+    }
+
+    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = applyTransform()
+
+    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+        decoder.setSurface(null)
+        surface?.release()
+        surface = null
+        return true
+    }
+
+    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
 }
 
 /** Centers its single child at a fixed aspect ratio, as large as fits. */

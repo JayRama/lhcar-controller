@@ -36,6 +36,11 @@ class AppSettings(context: Context) {
         get() = ButtonMap.parse(prefs.getString("buttons", null))
         set(v) = prefs.edit().putString("buttons", v.serialize()).apply()
 
+    /** Turn the camera picture 180° (camera mounted upside down). */
+    var flipVideo: Boolean
+        get() = prefs.getBoolean("flip_video", false)
+        set(v) = prefs.edit().putBoolean("flip_video", v).apply()
+
     val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 
     companion object {

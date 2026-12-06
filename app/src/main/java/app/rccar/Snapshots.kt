@@ -3,20 +3,22 @@ package app.rccar
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
 import android.provider.MediaStore
-import android.view.PixelCopy
-import android.view.SurfaceView
+import android.view.TextureView
 import app.rccar.proto.SnapshotName
 import java.io.ByteArrayOutputStream
 
 /**
  * Saves clean camera frames (no on-screen controls or status) to Photos → Pictures/LHCar.
- * MJPEG cars: the camera's own JPEG bytes, untouched. H.264 cars: the decoded frame read back from
- * the video surface with PixelCopy. No storage permission is needed on Android 10+ (MediaStore).
+ * MJPEG cars: the camera's own JPEG bytes, untouched (re-encoded only when the picture is flipped).
+ * H.264 cars: the decoded frame read back from the video view. The whole frame is saved, turned the
+ * same way as on screen. No storage permission is needed on Android 10+ (MediaStore).
  */
 class Snapshots(private val context: Context) {
     private val thread = HandlerThread("snapshot").apply { start() }
@@ -46,32 +48,40 @@ class Snapshots(private val context: Context) {
 
     /**
      * Captures the newest frame of whichever stream is active and saves it. [videoWidth]/[videoHeight] are
-     * the H.264 frame size (0 if unknown). [done] gets the saved Uri, or null with a reason, on the main thread.
+     * the H.264 frame size (0 if unknown); [flip] turns the picture 180°. [done] gets the saved Uri, or null
+     * with a reason, on the main thread.
      */
-    fun take(surface: SurfaceView, videoWidth: Int, videoHeight: Int, done: (Uri?, String?) -> Unit) {
+    fun take(view: TextureView, videoWidth: Int, videoHeight: Int, flip: Boolean, done: (Uri?, String?) -> Unit) {
         val main = Handler(context.mainLooper)
         fun finish(uri: Uri?, err: String?) { main.post { done(uri, err) } }
         val (jpeg, jpegAt) = synchronized(lock) { lastJpeg to lastJpegAt }
         if (jpeg != null && jpegAt >= lastH264At) {
-            handler.post { save(jpeg)?.let { finish(it, null) } ?: finish(null, "Couldn't save the photo") }
+            handler.post {
+                val bytes = if (flip) BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.let { encode(it, true) } else jpeg
+                bytes?.let(::save)?.let { finish(it, null) } ?: finish(null, "Couldn't save the photo")
+            }
             return
         }
-        if (lastH264At == 0L) return finish(null, "No video yet")
-        val w = if (videoWidth > 0) videoWidth else surface.width
-        val h = if (videoHeight > 0) videoHeight else surface.height
-        if (w <= 0 || h <= 0 || !surface.holder.surface.isValid) return finish(null, "No video yet")
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        PixelCopy.request(surface, bmp, { result ->
-            if (result != PixelCopy.SUCCESS) {
-                bmp.recycle()
-                finish(null, "Couldn't read the video frame")
-            } else {
-                val out = ByteArrayOutputStream()
-                bmp.compress(Bitmap.CompressFormat.JPEG, 95, out)
-                bmp.recycle()
-                save(out.toByteArray())?.let { finish(it, null) } ?: finish(null, "Couldn't save the photo")
-            }
-        }, handler)
+        if (lastH264At == 0L || !view.isAvailable) return finish(null, "No video yet")
+        val w = if (videoWidth > 0) videoWidth else view.width
+        val h = if (videoHeight > 0) videoHeight else view.height
+        // Read on the UI thread (TextureView requirement); the view's own transform is not applied here.
+        val bmp = view.getBitmap(Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888))
+            ?: return finish(null, "Couldn't read the video frame")
+        handler.post {
+            save(encode(bmp, flip))?.let { finish(it, null) } ?: finish(null, "Couldn't save the photo")
+        }
+    }
+
+    private fun encode(src: Bitmap, flip: Boolean): ByteArray {
+        val bmp = if (flip) {
+            Bitmap.createBitmap(src, 0, 0, src.width, src.height, Matrix().apply { postRotate(180f) }, false)
+                .also { src.recycle() }
+        } else src
+        val out = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 95, out)
+        bmp.recycle()
+        return out.toByteArray()
     }
 
     private fun save(jpeg: ByteArray): Uri? {

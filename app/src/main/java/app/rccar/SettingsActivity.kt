@@ -122,6 +122,11 @@ class SettingsActivity : Activity() {
             .apply { setTextColor(DIM); setPadding(0, dp(6), 0, 0) })
         refreshButtons()
 
+        section("Video")
+        toggle("Flip picture 180°", "For a camera mounted upside down. Snapshots are flipped too.", settings.flipVideo) {
+            settings.flipVideo = it
+        }
+
         section("Driving")
         slider("Max throttle", "Limits top speed for all controls (touch and controller)", 20, 100, 10,
             settings.throttleLimit, { "$it %" }) { settings.throttleLimit = it }

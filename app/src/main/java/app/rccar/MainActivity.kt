@@ -17,8 +17,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -40,8 +38,10 @@ import app.rccar.proto.WlFrame
 import app.rccar.proto.limitThrottle
 import app.rccar.ui.AspectFrame
 import app.rccar.ui.H264Decoder
+import app.rccar.ui.H264View
 import app.rccar.ui.JoystickView
 import app.rccar.ui.JpegView
+import app.rccar.ui.VideoTransform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -58,7 +58,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private lateinit var wifi: WifiLink
 
     private lateinit var aspectFrame: AspectFrame
-    private lateinit var surfaceView: SurfaceView
+    private lateinit var videoView: H264View
     private lateinit var jpegView: JpegView
     private lateinit var status: TextView
     private lateinit var logView: TextView
@@ -297,7 +297,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
             return
         }
         snapshotBusy = true
-        snapshots.take(surfaceView, videoWidth, videoHeight) { uri, err ->
+        snapshots.take(videoView, videoWidth, videoHeight, settings.flipVideo) { uri, err ->
             snapshotBusy = false
             if (uri == null) {
                 Toast.makeText(this, err ?: "Snapshot failed", Toast.LENGTH_SHORT).show()
@@ -341,6 +341,9 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         gamepad.mixer.tuning = settings.tuning
         gamepad.buttons = settings.buttons
         throttleLimit = settings.throttleLimit
+        val t = VideoTransform(flip = settings.flipVideo)
+        videoView.transform = t
+        jpegView.transform = t
     }
 
     private fun onControllerAction(a: ControllerAction) {
@@ -393,13 +396,8 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 
         aspectFrame = AspectFrame(this)
-        surfaceView = SurfaceView(this)
-        surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) = h264.setSurface(holder.surface)
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
-            override fun surfaceDestroyed(holder: SurfaceHolder) = h264.setSurface(null)
-        })
-        aspectFrame.addView(surfaceView)
+        videoView = H264View(this, h264)
+        aspectFrame.addView(videoView)
         root.addView(aspectFrame, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         jpegView = JpegView(this)
