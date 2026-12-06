@@ -84,6 +84,15 @@ class GamepadMixerTest {
         assertEquals(0f, m.throttle, 0f)
     }
 
+    @Test fun digitalTriggersDriveWithoutRestCheck() {
+        val m = GamepadMixer { now }
+        m.setTriggerButton(Axis.RIGHT_TRIGGER, true)
+        assertEquals(100f, m.throttle, 0f)
+        m.setTriggerButton(Axis.RIGHT_TRIGGER, false)
+        m.setTriggerButton(Axis.LEFT_TRIGGER, true)
+        assertEquals(-100f, m.throttle, 0f)
+    }
+
     @Test fun nanIsNeutral() {
         val m = mixer()
         m.setAxis(Axis.STICK_X, Float.NaN)

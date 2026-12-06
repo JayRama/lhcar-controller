@@ -49,6 +49,14 @@ class GamepadMixer(private val clock: () -> Long = System::currentTimeMillis) {
         return recompute()
     }
 
+    /** Digital trigger (L2/R2 sent as buttons on pads without analog triggers). */
+    fun setTriggerButton(axis: Axis, pressed: Boolean): Boolean {
+        val i = axis.ordinal
+        seenRest[i] = true
+        raw[i] = if (pressed) 1f else 0f
+        return recompute()
+    }
+
     /** D-pad sent as key events: -1 (left), 0, 1 (right). */
     fun setDpadX(x: Float): Boolean {
         dpadX = x.coerceIn(-1f, 1f)

@@ -28,15 +28,17 @@ adb install -r lhcar-controller-<version>.apk
 
 ### Game controller
 
-Pair a controller (for example an Xbox Series X|S controller) with the phone over Bluetooth before or while
-the app is open; 🎮 appears in the status bar when one is connected. The on-screen sticks follow it.
+Pair a controller with the phone over Bluetooth (or USB) before or while the app is open; 🎮 appears in the
+status bar when one is connected and the on-screen sticks follow it. Xbox, PlayStation (DualShock 4 / DualSense),
+8BitDo and generic HID pads work: the app works out which axes carry the right stick and triggers for each pad,
+and pads without analog triggers can use L2/R2 as on/off triggers.
 
 | Control | Action |
 |---|---|
 | Left stick / D-pad left-right | Steering |
 | Right trigger / left trigger | Forward / reverse (right stick up/down also works) |
-| **Y** | Toggle slow/fast |
-| **B** | Emergency stop: stays stopped until every stick and trigger is released |
+| **Y** (PlayStation △) | Toggle slow/fast |
+| **B** (PlayStation ○) | Emergency stop: stays stopped until every stick and trigger is released |
 
 A finger on an on-screen stick overrides the controller for that axis. If the controller disconnects, the car stops.
 

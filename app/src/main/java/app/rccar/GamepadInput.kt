@@ -3,14 +3,16 @@ package app.rccar
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import app.rccar.proto.ControllerAxes
 import app.rccar.proto.GamepadMixer
 import app.rccar.proto.GamepadMixer.Axis
 import kotlin.math.max
 
 /**
- * Feeds Android game-controller events (e.g. an Xbox Series X|S controller over Bluetooth) into a
- * [GamepadMixer]. Y toggles speed. Every gamepad key event is consumed, so the controller can't
- * press on-screen buttons or send Back (B would otherwise close the app).
+ * Feeds Android game-controller events (Xbox, PlayStation, 8BitDo and generic HID pads) into a
+ * [GamepadMixer]. Which axes carry the right stick and triggers is worked out per device by
+ * [ControllerAxes]. Y / Triangle toggles speed. Every gamepad key event is consumed, so the controller
+ * can't press on-screen buttons or send Back (B / Circle would otherwise close the app).
  */
 class GamepadInput(private val onToggleSpeed: () -> Unit, private val onChange: () -> Unit) {
     val mixer = GamepadMixer()
@@ -20,19 +22,32 @@ class GamepadInput(private val onToggleSpeed: () -> Unit, private val onChange: 
 
     fun isActive(now: Long) = mixer.isActive(now)
 
+    private val mappings = HashMap<Int, ControllerAxes.Mapping>()
+
+    private fun mappingFor(dev: InputDevice?): ControllerAxes.Mapping {
+        if (dev == null) return ControllerAxes.detect(emptySet())
+        return mappings.getOrPut(dev.id) {
+            ControllerAxes.detect(dev.motionRanges.map { it.axis }.toSet(), dev.vendorId)
+        }
+    }
+
     /** Returns true if the event came from a gamepad and was handled. */
     fun onMotion(e: MotionEvent): Boolean {
         if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK) || e.actionMasked != MotionEvent.ACTION_MOVE) return false
         val dev = e.device
-        fun stick(a: Int) = max(dev?.getMotionRange(a, e.source)?.flat ?: 0f, GamepadMixer.STICK_DEAD_ZONE)
-        var changed = mixer.setAxis(Axis.STICK_X, e.getAxisValue(MotionEvent.AXIS_X), stick(MotionEvent.AXIS_X))
-        changed = mixer.setAxis(Axis.RIGHT_Y, -e.getAxisValue(MotionEvent.AXIS_RZ), stick(MotionEvent.AXIS_RZ)) || changed
+        val m = mappingFor(dev)
+        fun flat(a: Int) = max(dev?.getMotionRange(a, e.source)?.flat ?: 0f, GamepadMixer.STICK_DEAD_ZONE)
+        fun trigger(axes: List<Int>) = axes.maxOfOrNull {
+            ControllerAxes.normalizeTrigger(e.getAxisValue(it), dev?.getMotionRange(it, e.source)?.min ?: 0f)
+        } ?: 0f
+
+        var changed = mixer.setAxis(Axis.STICK_X, e.getAxisValue(MotionEvent.AXIS_X), flat(MotionEvent.AXIS_X))
+        m.rightY?.let { changed = mixer.setAxis(Axis.RIGHT_Y, -e.getAxisValue(it), flat(it)) || changed }
         changed = mixer.setAxis(Axis.HAT_X, e.getAxisValue(MotionEvent.AXIS_HAT_X)) || changed
-        // Controllers report triggers as LTRIGGER/RTRIGGER, BRAKE/GAS, or both.
-        changed = mixer.setAxis(Axis.RIGHT_TRIGGER,
-            max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))) || changed
-        changed = mixer.setAxis(Axis.LEFT_TRIGGER,
-            max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE))) || changed
+        if (m.analogTriggers) {
+            changed = mixer.setAxis(Axis.RIGHT_TRIGGER, trigger(m.rightTrigger)) || changed
+            changed = mixer.setAxis(Axis.LEFT_TRIGGER, trigger(m.leftTrigger)) || changed
+        }
         if (changed) onChange()
         return true
     }
@@ -45,11 +60,15 @@ class GamepadInput(private val onToggleSpeed: () -> Unit, private val onChange: 
             ((src and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD && isGamepad(e.device))
         if (!fromPad || e.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return false
         val down = e.action == KeyEvent.ACTION_DOWN
+        val digitalTriggers = !mappingFor(e.device).analogTriggers
         val changed = when (e.keyCode) {
             KeyEvent.KEYCODE_BUTTON_Y -> { if (down && e.repeatCount == 0) onToggleSpeed(); false }
             KeyEvent.KEYCODE_BUTTON_B -> down && mixer.emergencyStop()
             KeyEvent.KEYCODE_DPAD_LEFT -> mixer.setDpadX(if (down) -1f else 0f)
             KeyEvent.KEYCODE_DPAD_RIGHT -> mixer.setDpadX(if (down) 1f else 0f)
+            // Pads without analog triggers send L2/R2 as buttons; analog pads send both, so ignore the keys there.
+            KeyEvent.KEYCODE_BUTTON_R2 -> digitalTriggers && mixer.setTriggerButton(Axis.RIGHT_TRIGGER, down)
+            KeyEvent.KEYCODE_BUTTON_L2 -> digitalTriggers && mixer.setTriggerButton(Axis.LEFT_TRIGGER, down)
             else -> false
         }
         if (changed) onChange()
@@ -58,6 +77,7 @@ class GamepadInput(private val onToggleSpeed: () -> Unit, private val onChange: 
 
     /** Controller disconnected or app backgrounded: back to neutral. */
     fun reset() {
+        mappings.clear()
         if (mixer.reset()) onChange()
     }
 
