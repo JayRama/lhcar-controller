@@ -71,6 +71,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("vibration", true)
         set(v) = prefs.edit().putBoolean("vibration", v).apply()
 
+    /** The first-launch "How to drive" guide has been shown. */
+    var tipsSeen: Boolean
+        get() = prefs.getBoolean("tips_seen", false)
+        set(v) = prefs.edit().putBoolean("tips_seen", v).apply()
+
     val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 
     companion object {

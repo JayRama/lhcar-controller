@@ -147,6 +147,17 @@ class SettingsActivity : Activity() {
         toggle("Vibration", "A light tick on the phone, and a short controller rumble (Android 12+, if the controller " +
             "supports it) for speed changes, snapshots and the emergency stop", settings.vibration) { settings.vibration = it }
 
+        section("Help")
+        val help = card()
+        help.addView(Button(this).apply {
+            text = "Show the \"How to drive\" tips again"
+            isAllCaps = false
+            setOnClickListener {
+                settings.tipsSeen = false
+                Toast.makeText(this@SettingsActivity, "They'll show next time the app starts", Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+
         section("Driving")
         choice(
             "Speed steps",

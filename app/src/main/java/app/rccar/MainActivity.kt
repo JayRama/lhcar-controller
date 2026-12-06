@@ -37,6 +37,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import app.rccar.proto.ButtonMap
 import app.rccar.proto.CarDriver
 import app.rccar.proto.ChipDetector
 import app.rccar.proto.Logger
@@ -126,7 +127,13 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private lateinit var settings: AppSettings
     private val inputDevices = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) {
-            if (GamepadInput.isGamepad(android.view.InputDevice.getDevice(deviceId))) log("Controller connected")
+            val dev = android.view.InputDevice.getDevice(deviceId)
+            if (GamepadInput.isGamepad(dev)) {
+                log("Controller connected")
+                val start = ButtonMap.keyName(settings.buttons.keyFor(ControllerAction.OPEN_SETTINGS))
+                Toast.makeText(this@MainActivity, "🎮 ${dev?.name ?: "Controller"} connected · $start for settings",
+                    Toast.LENGTH_LONG).show()
+            }
         }
         override fun onInputDeviceRemoved(deviceId: Int) {
             gamepad.reset() // a disconnected controller must not leave the car driving
@@ -165,8 +172,40 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private fun begin() {
         if (started) return
         started = true
+        if (!settings.tipsSeen) {
+            showTips { settings.tipsSeen = true; connectToCar() }
+        } else {
+            connectToCar()
+        }
+    }
+
+    private fun connectToCar() {
         val saved = wifi.saved
         if (saved != null) wifi.connect(saved) else showWifiPicker()
+    }
+
+    /** One-time quick guide, shown on first launch (and from Settings → Show tips). */
+    private fun showTips(then: () -> Unit = {}) {
+        val b = settings.buttons
+        fun key(a: ControllerAction) = ButtonMap.keyName(b.keyFor(a))
+        val msg = buildString {
+            append("📱  Touch\n")
+            val (l, r) = if (settings.rightHandMode) "steer" to "forward / back" else "forward / back" to "steer"
+            append("•  Left stick: $l.  Right stick: $r.\n")
+            append("•  Tilt: steer by turning the phone.  📷: save a snapshot.\n")
+            append("•  Pinch the picture to zoom, double-tap to reset.\n\n")
+            append("🎮  Game controller (pair it in Android's Bluetooth settings)\n")
+            append("•  ").append(settings.controlLayout.description).append(".\n")
+            append("•  ${key(ControllerAction.EMERGENCY_STOP)}: emergency stop.  ${key(ControllerAction.TOGGLE_SPEED)}: speed.\n")
+            append("•  ${key(ControllerAction.SNAPSHOT)}: snapshot.  ${key(ControllerAction.ZOOM_IN)}, ${key(ControllerAction.ZOOM_OUT)}: zoom in, out.\n")
+            append("•  ${key(ControllerAction.OPEN_SETTINGS)}: settings (layouts, buttons, VR and more).")
+        }
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("How to drive")
+            .setMessage(msg)
+            .setPositiveButton("Got it") { _, _ -> }
+            .setOnDismissListener { then() }
+            .show()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
