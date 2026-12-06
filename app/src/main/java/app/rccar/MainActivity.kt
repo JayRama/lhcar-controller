@@ -5,14 +5,20 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.hardware.input.InputManager
 import android.media.MediaActionSound
 import android.net.Network
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
@@ -441,12 +447,15 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
             val d = driver
             val fps = if (d != null) d.framesReceived - lastFrames else 0
             lastFrames = d?.framesReceived ?: 0
-            val pad = if (GamepadInput.connectedName() != null) "  🎮" else ""
-            status.text = when {
-                d == null -> wifiText.ifEmpty { "Not connected" }
-                d.framesReceived == 0L -> "${d.name}: connecting video…"
-                else -> "${d.name}: $fps fps"
-            } + pad
+            val pad = if (GamepadInput.connectedName() != null) "   🎮" else ""
+            val (dot, text) = when {
+                d == null -> DOT_OFF to wifiText.ifEmpty { "Not connected" }
+                d.framesReceived == 0L -> DOT_WAIT to "${d.name} · connecting video…"
+                else -> DOT_OK to "${d.name} · $fps fps"
+            }
+            status.text = SpannableString("●  $text$pad").apply {
+                setSpan(ForegroundColorSpan(dot), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
         }
     }
 
@@ -485,10 +494,14 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0x66000000)
-            setPadding(dp(12), dp(4), dp(12), dp(4))
+            // Soft fade from the top instead of a hard strip, so the picture shows through.
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x99000000.toInt(), 0x00000000))
+            setPadding(dp(16), dp(8), dp(12), dp(18))
         }
-        status = TextView(this).apply { setTextColor(Color.WHITE); textSize = 15f; text = "Starting…" }
+        status = TextView(this).apply {
+            setTextColor(Color.WHITE); textSize = 14f; text = "Starting…"
+            setShadowLayer(4f, 0f, 1f, Color.BLACK)
+        }
         bar.addView(status, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         speedButton = smallButton("Speed: slow") { toggleSpeed() }
         bar.addView(speedButton)
@@ -547,12 +560,21 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         }
     }
 
+    /** Rounded, translucent "pill" button for the top bar. */
     private fun smallButton(text: String, onClick: () -> Unit) = Button(this).apply {
         this.text = text
         isAllCaps = false
         textSize = 13f
-        minHeight = 0; minimumHeight = 0
-        setPadding(dp(12), dp(4), dp(12), dp(4))
+        setTextColor(Color.WHITE)
+        minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+        stateListAnimator = null
+        setPadding(dp(14), dp(6), dp(14), dp(6))
+        background = RippleDrawable(
+            ColorStateList.valueOf(0x55FFFFFF),
+            GradientDrawable().apply { setColor(0x73000000); setStroke(dp(1), 0x40FFFFFF); cornerRadius = dp(18).toFloat() },
+            null,
+        )
+        layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(6) }
         setOnClickListener { onClick() }
     }
 
@@ -568,5 +590,11 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
         }
+    }
+
+    companion object {
+        private const val DOT_OFF = 0xFF9AA0A6.toInt()
+        private const val DOT_WAIT = 0xFFFFC107.toInt()
+        private const val DOT_OK = 0xFF4CAF50.toInt()
     }
 }
