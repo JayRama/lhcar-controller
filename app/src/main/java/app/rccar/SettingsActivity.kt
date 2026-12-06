@@ -135,6 +135,13 @@ class SettingsActivity : Activity() {
         }
 
         section("Driving")
+        choice(
+            "Speed steps",
+            listOf(2, 3),
+            optionTitle = { if (it == 2) "2 steps: slow / fast" else "3 steps: slow / medium / fast" },
+            description = { if (it == 3) "For cars that have a third speed (the official app offers it on some boards)" else null },
+            current = settings.speedLevels,
+        ) { settings.speedLevels = it }
         slider("Steering trim", "If the car pulls to one side when going straight, nudge it the other way",
             -MAX_TRIM, MAX_TRIM, 2, settings.steerTrim,
             { if (it == 0) "Centre" else if (it < 0) "${-it} % left" else "$it % right" }) { settings.steerTrim = it }

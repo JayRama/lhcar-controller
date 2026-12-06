@@ -51,6 +51,11 @@ class AppSettings(context: Context) {
         get() = prefs.getInt("steer_trim", 0)
         set(v) = prefs.edit().putInt("steer_trim", v).apply()
 
+    /** Number of speed steps the Speed button cycles through (2, or 3 on boards that support it). */
+    var speedLevels: Int
+        get() = prefs.getInt("speed_levels", 2).coerceIn(2, 3)
+        set(v) = prefs.edit().putInt("speed_levels", v).apply()
+
     val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 
     companion object {

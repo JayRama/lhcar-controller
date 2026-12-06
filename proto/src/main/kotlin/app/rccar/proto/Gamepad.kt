@@ -162,3 +162,14 @@ class GamepadMixer(private val clock: () -> Long = System::currentTimeMillis) {
 fun trimSteer(v: Float, trimPercent: Int): Float = (v + trimPercent.coerceIn(-MAX_TRIM, MAX_TRIM)).coerceIn(-100f, 100f)
 
 const val MAX_TRIM = 30
+
+/** Speed byte of the drive frame. Most boards have 2 steps; some (voice boards) 3. */
+object SpeedLevels {
+    fun next(current: Int, levels: Int): Int = if (current + 1 >= levels.coerceIn(2, 3)) 0 else current + 1
+
+    fun name(level: Int, levels: Int): String = when {
+        level <= 0 -> "slow"
+        levels >= 3 && level == 1 -> "medium"
+        else -> "fast"
+    }
+}

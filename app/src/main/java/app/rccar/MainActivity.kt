@@ -34,6 +34,7 @@ import app.rccar.proto.ChipDetector
 import app.rccar.proto.Logger
 import app.rccar.proto.VideoSink
 import app.rccar.proto.ControllerAction
+import app.rccar.proto.SpeedLevels
 import app.rccar.proto.WlFrame
 import app.rccar.proto.limitThrottle
 import app.rccar.proto.trimSteer
@@ -90,6 +91,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     @Volatile private var speedLevel = 0
     @Volatile private var throttleLimit = 100
     @Volatile private var steerTrim = 0
+    private var speedLevels = 2
     private var started = false
     private var foreground = false
     private val logLines = ArrayDeque<String>()
@@ -344,6 +346,9 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         gamepad.buttons = settings.buttons
         throttleLimit = settings.throttleLimit
         steerTrim = settings.steerTrim
+        speedLevels = settings.speedLevels
+        if (speedLevel >= speedLevels) speedLevel = speedLevels - 1
+        showSpeed()
         placeSticks(swapped = settings.rightHandMode)
         val t = VideoTransform(flip = settings.flipVideo)
         videoView.transform = t
@@ -362,8 +367,12 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
 
     private fun toggleSpeed() {
-        speedLevel = 1 - speedLevel
-        speedButton.text = if (speedLevel == 0) "Speed: slow" else "Speed: fast"
+        speedLevel = SpeedLevels.next(speedLevel, speedLevels)
+        showSpeed()
+    }
+
+    private fun showSpeed() {
+        speedButton.text = "Speed: " + SpeedLevels.name(speedLevel, speedLevels)
     }
 
     private fun startStatusLoop() = scope.launch {
