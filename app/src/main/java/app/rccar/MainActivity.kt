@@ -85,6 +85,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private var snapshotBusy = false
     private var zoom = 1f
     private var sticksShown = true
+    private val haptics = Haptics { settings.vibration }
     private lateinit var topBar: LinearLayout
     private lateinit var exitVr: Button
     @Volatile private var lastVideoIsH264 = false
@@ -331,6 +332,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
                 return@take
             }
             shutter.play(MediaActionSound.SHUTTER_CLICK)
+            haptics.rumble(gamepad.lastDeviceId)
             flash.animate().cancel()
             flash.alpha = 0.8f
             flash.animate().alpha(0f).setDuration(300).start()
@@ -407,13 +409,14 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     }
 
     private fun onControllerAction(a: ControllerAction) {
+        if (a == ControllerAction.TOGGLE_SPEED) haptics.rumble(gamepad.lastDeviceId)
         when (a) {
             ControllerAction.TOGGLE_SPEED -> toggleSpeed()
             ControllerAction.OPEN_SETTINGS -> openSettings()
             ControllerAction.SNAPSHOT -> takeSnapshot()
             ControllerAction.ZOOM_IN -> setZoom(Zoom.stepIn(zoom))
             ControllerAction.ZOOM_OUT -> setZoom(Zoom.stepOut(zoom))
-            ControllerAction.EMERGENCY_STOP -> Unit // handled inside GamepadInput
+            ControllerAction.EMERGENCY_STOP -> haptics.rumble(gamepad.lastDeviceId, strong = true) // stop is done in GamepadInput
         }
     }
 
@@ -528,13 +531,13 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
             setShadowLayer(4f, 0f, 1f, Color.BLACK)
         }
         bar.addView(status, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        speedButton = smallButton("Speed: slow") { toggleSpeed() }
+        speedButton = smallButton("Speed: slow") { haptics.tick(speedButton); toggleSpeed() }
         bar.addView(speedButton)
         bar.addView(smallButton("Log") { logView.visibility = if (logView.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
         bar.addView(smallButton("WiFi") { showWifiPicker() })
-        tiltButton = smallButton("Tilt") { setTilt(!tiltOn) }
+        tiltButton = smallButton("Tilt") { haptics.tick(tiltButton); setTilt(!tiltOn) }
         bar.addView(tiltButton)
-        bar.addView(smallButton("📷") { takeSnapshot() })
+        bar.addView(smallButton("📷") { haptics.tick(jpegView); takeSnapshot() })
         bar.addView(smallButton("⚙") { openSettings() })
         root.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
         topBar = bar
@@ -557,6 +560,8 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         root.addView(throttle)
         steering = JoystickView(this, horizontal = true, label = "STEER")
         root.addView(steering)
+        throttle.onGrab = { haptics.tick(throttle) }
+        steering.onGrab = { haptics.tick(steering) }
         placeSticks(swapped = false)
 
         zoomBadge = TextView(this).apply {

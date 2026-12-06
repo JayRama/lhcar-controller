@@ -22,6 +22,9 @@ class JoystickView(context: Context, val horizontal: Boolean, private val label:
     /** Position shown when no finger is on the stick (e.g. a game controller's value). Display only. */
     private var external = 0f
 
+    /** Called when a finger takes hold of the stick. */
+    var onGrab: (() -> Unit)? = null
+
     fun showExternal(v: Float) {
         if (v != external) {
             external = v
@@ -47,6 +50,7 @@ class JoystickView(context: Context, val horizontal: Boolean, private val label:
                 if (pointerId == -1) {
                     pointerId = e.getPointerId(e.actionIndex)
                     touching = true
+                    onGrab?.invoke()
                     update(e)
                 }
             }

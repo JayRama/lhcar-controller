@@ -66,6 +66,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("auto_hide_sticks", true)
         set(v) = prefs.edit().putBoolean("auto_hide_sticks", v).apply()
 
+    /** Haptic ticks on the phone and rumble on the controller. */
+    var vibration: Boolean
+        get() = prefs.getBoolean("vibration", true)
+        set(v) = prefs.edit().putBoolean("vibration", v).apply()
+
     val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 
     companion object {

@@ -143,6 +143,10 @@ class SettingsActivity : Activity() {
             settings.rightHandMode = it
         }
 
+        section("Feedback")
+        toggle("Vibration", "A light tick on the phone, and a short controller rumble (Android 12+, if the controller " +
+            "supports it) for speed changes, snapshots and the emergency stop", settings.vibration) { settings.vibration = it }
+
         section("Driving")
         choice(
             "Speed steps",

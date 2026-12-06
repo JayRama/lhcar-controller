@@ -26,6 +26,10 @@ class GamepadInput(
 
     @Volatile var buttons = ButtonMap()
 
+    /** Controller that sent the last input (for rumble), or -1. */
+    @Volatile var lastDeviceId = -1
+        private set
+
     val steer get() = mixer.steer
     val throttle get() = mixer.throttle
 
@@ -44,6 +48,7 @@ class GamepadInput(
     fun onMotion(e: MotionEvent): Boolean {
         if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK) || e.actionMasked != MotionEvent.ACTION_MOVE) return false
         val dev = e.device
+        lastDeviceId = e.deviceId
         val m = mappingFor(dev)
         fun flat(a: Int) = max(dev?.getMotionRange(a, e.source)?.flat ?: 0f, GamepadMixer.STICK_DEAD_ZONE)
         fun trigger(axes: List<Int>) = axes.maxOfOrNull {
@@ -71,10 +76,14 @@ class GamepadInput(
             ((src and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD && isGamepad(e.device))
         if (!fromPad || e.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return false
         val down = e.action == KeyEvent.ACTION_DOWN
+        lastDeviceId = e.deviceId
         val digitalTriggers = !mappingFor(e.device).analogTriggers
         val action = buttons.actionFor(e.keyCode)
         val changed = when {
-            action == ControllerAction.EMERGENCY_STOP -> down && mixer.emergencyStop()
+            action == ControllerAction.EMERGENCY_STOP -> {
+                if (down && e.repeatCount == 0) onAction(action) // for feedback; the stop itself happens here
+                down && mixer.emergencyStop()
+            }
             action != null -> { if (down && e.repeatCount == 0) onAction(action); false }
             else -> when (e.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> mixer.setDpadX(if (down) -1f else 0f)
