@@ -11,10 +11,14 @@ import kotlin.math.max
 /**
  * Feeds Android game-controller events (Xbox, PlayStation, 8BitDo and generic HID pads) into a
  * [GamepadMixer]. Which axes carry the right stick and triggers is worked out per device by
- * [ControllerAxes]. Y / Triangle toggles speed. Every gamepad key event is consumed, so the controller
+ * [ControllerAxes]. Y / Triangle toggles speed, Start / Options opens Settings. Every gamepad key event is consumed, so the controller
  * can't press on-screen buttons or send Back (B / Circle would otherwise close the app).
  */
-class GamepadInput(private val onToggleSpeed: () -> Unit, private val onChange: () -> Unit) {
+class GamepadInput(
+    private val onToggleSpeed: () -> Unit,
+    private val onChange: () -> Unit,
+    private val onOpenSettings: () -> Unit = {},
+) {
     val mixer = GamepadMixer()
 
     val steer get() = mixer.steer
@@ -42,6 +46,8 @@ class GamepadInput(private val onToggleSpeed: () -> Unit, private val onChange: 
         } ?: 0f
 
         var changed = mixer.setAxis(Axis.STICK_X, e.getAxisValue(MotionEvent.AXIS_X), flat(MotionEvent.AXIS_X))
+        changed = mixer.setAxis(Axis.STICK_Y, -e.getAxisValue(MotionEvent.AXIS_Y), flat(MotionEvent.AXIS_Y)) || changed
+        m.rightX?.let { changed = mixer.setAxis(Axis.RIGHT_X, e.getAxisValue(it), flat(it)) || changed }
         m.rightY?.let { changed = mixer.setAxis(Axis.RIGHT_Y, -e.getAxisValue(it), flat(it)) || changed }
         changed = mixer.setAxis(Axis.HAT_X, e.getAxisValue(MotionEvent.AXIS_HAT_X)) || changed
         if (m.analogTriggers) {
@@ -64,6 +70,7 @@ class GamepadInput(private val onToggleSpeed: () -> Unit, private val onChange: 
         val changed = when (e.keyCode) {
             KeyEvent.KEYCODE_BUTTON_Y -> { if (down && e.repeatCount == 0) onToggleSpeed(); false }
             KeyEvent.KEYCODE_BUTTON_B -> down && mixer.emergencyStop()
+            KeyEvent.KEYCODE_BUTTON_START -> { if (down && e.repeatCount == 0) onOpenSettings(); false }
             KeyEvent.KEYCODE_DPAD_LEFT -> mixer.setDpadX(if (down) -1f else 0f)
             KeyEvent.KEYCODE_DPAD_RIGHT -> mixer.setDpadX(if (down) 1f else 0f)
             // Pads without analog triggers send L2/R2 as buttons; analog pads send both, so ignore the keys there.

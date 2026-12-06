@@ -2,20 +2,30 @@ package app.rccar.proto
 
 import kotlin.math.abs
 
+/** How a game controller's sticks and triggers drive the car. */
+enum class ControlLayout(val title: String, val description: String) {
+    TRIGGERS("Triggers (GTA style)", "Left stick steers, right trigger accelerates, left trigger brakes / reverses"),
+    TWIN_STICK("Twin stick (RC style)", "Left stick up/down drives, right stick left/right steers"),
+    SINGLE_STICK("Single stick", "Left stick does both: up/down drives, left/right steers"),
+}
+
 /**
  * Turns raw game-controller inputs into steering / throttle on the same -100..100 scale as the
  * on-screen sticks (right / forward positive). Plain Kotlin so it can be unit-tested; the app feeds
  * it from Android input events.
  *
- * Mapping (Xbox layout): left stick X or D-pad = steering; right trigger = forward, left trigger =
- * reverse, right stick Y = throttle too (whichever is pushed further wins); B = emergency stop, held
- * until every input is back at rest.
+ * In every [layout] the triggers also drive (right = forward, left = reverse; whichever input is pushed
+ * further wins) and the D-pad also steers. B = emergency stop, held until every input is back at rest.
  *
- * Safety: an axis is ignored until it has been seen at rest. Some pads report triggers on the
- * right-stick axes with a resting value of -1, which would otherwise read as full throttle.
+ * Safety: an axis is ignored until it has been seen at rest. Some pads report triggers on stick axes
+ * with a resting value of -1, which would otherwise read as full throttle or full lock.
  */
 class GamepadMixer(private val clock: () -> Long = System::currentTimeMillis) {
-    enum class Axis { STICK_X, RIGHT_Y, HAT_X, RIGHT_TRIGGER, LEFT_TRIGGER }
+    /** Stick Y axes are "up = positive" here (the adapter flips Android's down-positive Y). */
+    enum class Axis { STICK_X, STICK_Y, RIGHT_X, RIGHT_Y, HAT_X, RIGHT_TRIGGER, LEFT_TRIGGER }
+
+    var layout = ControlLayout.TRIGGERS
+        set(v) { field = v; recompute() }
 
     @Volatile var steer = 0f
         private set
@@ -32,6 +42,9 @@ class GamepadMixer(private val clock: () -> Long = System::currentTimeMillis) {
     private var stopped = false
 
     fun isActive(now: Long = clock()) = steer != 0f || throttle != 0f || now - lastActiveAt < KEEP_SENDING_MS
+
+    /** Current value of one input after dead zone (-1..1, triggers 0..1); for display. */
+    fun input(axis: Axis) = raw[axis.ordinal]
 
     /**
      * Sticks: -1..1 with [deadZone]. Triggers: 0..1. Values inside the dead zone count as "at rest".
@@ -77,16 +90,22 @@ class GamepadMixer(private val clock: () -> Long = System::currentTimeMillis) {
     }
 
     private fun recompute(): Boolean {
-        val stickX = raw[Axis.STICK_X.ordinal]
+        val stick = when (layout) {
+            ControlLayout.TWIN_STICK -> raw[Axis.RIGHT_X.ordinal]
+            else -> raw[Axis.STICK_X.ordinal]
+        }
         val hatX = raw[Axis.HAT_X.ordinal]
         val s = when {
-            stickX != 0f -> stickX
+            stick != 0f -> stick
             hatX != 0f -> hatX
             else -> dpadX
         }
         val trig = raw[Axis.RIGHT_TRIGGER.ordinal] - raw[Axis.LEFT_TRIGGER.ordinal]
-        val rightY = raw[Axis.RIGHT_Y.ordinal]
-        val t = if (abs(rightY) > abs(trig)) rightY else trig
+        val stickThrottle = when (layout) {
+            ControlLayout.TRIGGERS -> 0f
+            else -> raw[Axis.STICK_Y.ordinal]
+        }
+        val t = if (abs(stickThrottle) > abs(trig)) stickThrottle else trig
         if (stopped && s == 0f && t == 0f) stopped = false
         val newSteer = if (stopped) 0f else s * 100f
         val newThrottle = if (stopped) 0f else t * 100f

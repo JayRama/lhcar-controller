@@ -36,9 +36,13 @@ and pads without analog triggers can use L2/R2 as on/off triggers.
 | Control | Action |
 |---|---|
 | Left stick / D-pad left-right | Steering |
-| Right trigger / left trigger | Forward / reverse (right stick up/down also works) |
+| Right trigger / left trigger | Forward / reverse |
 | **Y** (PlayStation △) | Toggle slow/fast |
 | **B** (PlayStation ○) | Emergency stop: stays stopped until every stick and trigger is released |
+
+That's the default **Triggers (GTA style)** layout. **⚙ Settings** (or Start / Options on the controller) also offers
+**Twin stick** (left stick drives, right stick steers, like an RC transmitter) and **Single stick**; the triggers and
+D-pad keep working in every layout.
 
 A finger on an on-screen stick overrides the controller for that axis. If the controller disconnects, the car stops.
 

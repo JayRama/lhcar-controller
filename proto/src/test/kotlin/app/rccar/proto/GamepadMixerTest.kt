@@ -40,23 +40,51 @@ class GamepadMixerTest {
         assertEquals(-50f, m.steer, 0.5f)
     }
 
-    @Test fun rightStickOrTriggersWhicheverIsFurther() {
+    @Test fun triggersLayoutIgnoresRightStickAndStickY() {
         val m = mixer()
-        m.setAxis(Axis.RIGHT_TRIGGER, 0.5f)
-        m.setAxis(Axis.RIGHT_Y, -1f)
+        m.setAxis(Axis.RIGHT_Y, 1f)
+        m.setAxis(Axis.STICK_Y, 1f)
+        m.setAxis(Axis.RIGHT_X, 1f)
+        assertEquals(0f, m.throttle, 0f)
+        assertEquals(0f, m.steer, 0f)
+    }
+
+    @Test fun twinStickLayout() {
+        val m = mixer().apply { layout = ControlLayout.TWIN_STICK }
+        m.setAxis(Axis.STICK_Y, 1f)
+        m.setAxis(Axis.RIGHT_X, -1f)
+        m.setAxis(Axis.STICK_X, 1f) // left stick X does nothing in twin stick
+        assertEquals(100f, m.throttle, 0.01f)
+        assertEquals(-100f, m.steer, 0.01f)
+    }
+
+    @Test fun singleStickLayoutAndTriggersStillWork() {
+        val m = mixer().apply { layout = ControlLayout.SINGLE_STICK }
+        m.setAxis(Axis.STICK_Y, -1f)
+        m.setAxis(Axis.STICK_X, 1f)
         assertEquals(-100f, m.throttle, 0.01f)
-        m.setAxis(Axis.RIGHT_Y, 0f)
-        assertTrue(m.throttle > 40f)
+        assertEquals(100f, m.steer, 0.01f)
+        m.setAxis(Axis.STICK_Y, 0.3f)
+        m.setAxis(Axis.RIGHT_TRIGGER, 1f) // trigger pushed further than the stick: trigger wins
+        assertEquals(100f, m.throttle, 0.01f)
+    }
+
+    @Test fun changingLayoutRecomputes() {
+        val m = mixer()
+        m.setAxis(Axis.STICK_Y, 1f)
+        assertEquals(0f, m.throttle, 0f)
+        m.layout = ControlLayout.SINGLE_STICK
+        assertEquals(100f, m.throttle, 0.01f)
     }
 
     @Test fun axisIgnoredUntilSeenAtRest() {
-        // A pad that reports a trigger on the right-stick axis rests at -1: must not mean full reverse.
+        // A pad that reports a trigger on a stick axis rests at -1: must not mean full lock / reverse.
         val m = GamepadMixer { now }
-        m.setAxis(Axis.RIGHT_Y, -1f)
-        assertEquals(0f, m.throttle, 0f)
-        m.setAxis(Axis.RIGHT_Y, 0f)
-        m.setAxis(Axis.RIGHT_Y, -1f)
-        assertEquals(-100f, m.throttle, 0.01f)
+        m.setAxis(Axis.STICK_X, -1f)
+        assertEquals(0f, m.steer, 0f)
+        m.setAxis(Axis.STICK_X, 0f)
+        m.setAxis(Axis.STICK_X, -1f)
+        assertEquals(-100f, m.steer, 0.01f)
     }
 
     @Test fun emergencyStopHoldsUntilEverythingReleased() {

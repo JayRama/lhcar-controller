@@ -3,6 +3,7 @@ package app.rccar
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -82,7 +83,9 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
             steering.showExternal(gamepad.steer)
             throttle.showExternal(gamepad.throttle)
         },
+        onOpenSettings = { runOnUiThread { openSettings() } },
     )
+    private lateinit var settings: AppSettings
     private val inputDevices = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) {
             if (GamepadInput.isGamepad(android.view.InputDevice.getDevice(deviceId))) log("Controller connected")
@@ -97,6 +100,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        settings = AppSettings(this)
         buildUi()
         wifi = WifiLink(this, this)
         getSystemService(InputManager::class.java).registerInputDeviceListener(inputDevices, null)
@@ -132,6 +136,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     override fun onStart() {
         super.onStart()
         foreground = true
+        applySettings()
         carIp?.let { startDriver(it) }
     }
 
@@ -281,6 +286,13 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         gamepad.onKey(event) || super.dispatchKeyEvent(event)
 
+    /** Picks up changes made in [SettingsActivity]. */
+    private fun applySettings() {
+        gamepad.mixer.layout = settings.controlLayout
+    }
+
+    private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
+
     private fun toggleSpeed() {
         speedLevel = 1 - speedLevel
         speedButton.text = if (speedLevel == 0) "Speed: slow" else "Speed: fast"
@@ -344,6 +356,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         bar.addView(speedButton)
         bar.addView(smallButton("Log") { logView.visibility = if (logView.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
         bar.addView(smallButton("WiFi") { showWifiPicker() })
+        bar.addView(smallButton("⚙") { openSettings() })
         root.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
 
         logView = TextView(this).apply {
