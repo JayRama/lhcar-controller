@@ -5,6 +5,7 @@ enum class ControllerAction(val title: String) {
     TOGGLE_SPEED("Toggle speed"),
     EMERGENCY_STOP("Emergency stop"),
     OPEN_SETTINGS("Open settings"),
+    SNAPSHOT("Take snapshot"),
 }
 
 /**
@@ -61,6 +62,7 @@ class ButtonMap(bindings: Map<ControllerAction, Int> = DEFAULTS) {
             ControllerAction.TOGGLE_SPEED to KEYCODE_BUTTON_Y,
             ControllerAction.EMERGENCY_STOP to KEYCODE_BUTTON_B,
             ControllerAction.OPEN_SETTINGS to KEYCODE_BUTTON_START,
+            ControllerAction.SNAPSHOT to KEYCODE_BUTTON_X,
         )
 
         /** D-pad and L2/R2 drive the car; the Xbox / PS button belongs to the system. */

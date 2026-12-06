@@ -44,7 +44,10 @@ That's the default **Triggers (GTA style)** layout. **⚙ Settings** (or Start /
 **Twin stick** (left stick drives, right stick steers, like an RC transmitter) and **Single stick**; the triggers and
 D-pad keep working in every layout.
 
-Every button action (speed, emergency stop, open settings) can be moved to another button in
+**X / □** (or the 📷 button) saves a snapshot of the camera picture, without any of the on-screen controls,
+to Photos → *Pictures/LHCar*.
+
+Every button action (speed, emergency stop, open settings, snapshot) can be moved to another button in
 **Settings → Controller buttons**. Settings also has invert steering / throttle, a steering-response curve (gentler around the centre) and a
 **Max throttle** limit that applies to touch and controller alike.
 

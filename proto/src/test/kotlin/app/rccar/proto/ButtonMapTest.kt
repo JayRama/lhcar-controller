@@ -18,6 +18,7 @@ class ButtonMapTest {
         assertEquals(ControllerAction.TOGGLE_SPEED, m.actionFor(KEYCODE_BUTTON_Y))
         assertEquals(ControllerAction.EMERGENCY_STOP, m.actionFor(KEYCODE_BUTTON_B))
         assertEquals(ControllerAction.OPEN_SETTINGS, m.actionFor(KEYCODE_BUTTON_START))
+        assertEquals(ControllerAction.SNAPSHOT, m.actionFor(ButtonMap.KEYCODE_BUTTON_X))
         assertNull(m.actionFor(KEYCODE_BUTTON_R1))
     }
 

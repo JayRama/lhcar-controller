@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.hardware.input.InputManager
+import android.media.MediaActionSound
 import android.net.Network
 import android.os.Build
 import android.os.Bundle
@@ -29,6 +30,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import app.rccar.proto.CarDriver
 import app.rccar.proto.ChipDetector
 import app.rccar.proto.Logger
@@ -64,8 +66,19 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private lateinit var throttle: JoystickView
     private lateinit var steering: JoystickView
 
+    private lateinit var snapshots: Snapshots
+    private lateinit var flash: View
+    private val shutter = MediaActionSound()
+    @Volatile private var videoWidth = 0
+    @Volatile private var videoHeight = 0
+    private var snapshotBusy = false
+
     private val h264 = H264Decoder(
-        onSize = { w, h -> runOnUiThread { if (h > 0) aspectFrame.aspect = w.toFloat() / h } },
+        onSize = { w, h ->
+            videoWidth = w
+            videoHeight = h
+            runOnUiThread { if (h > 0) aspectFrame.aspect = w.toFloat() / h }
+        },
         log = { log(it) },
     )
 
@@ -103,6 +116,8 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         settings = AppSettings(this)
+        snapshots = Snapshots(this)
+        shutter.load(MediaActionSound.SHUTTER_CLICK)
         buildUi()
         wifi = WifiLink(this, this)
         getSystemService(InputManager::class.java).registerInputDeviceListener(inputDevices, null)
@@ -155,6 +170,8 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         stopDriver()
         wifi.release()
         jpegView.shutdown()
+        snapshots.shutdown()
+        shutter.release()
         scope.cancel()
     }
 
@@ -259,11 +276,41 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         driver = null
         h264.reset()
         jpegView.clear()
+        snapshots.clear()
     }
 
-    override fun onH264(data: ByteArray, off: Int, len: Int) = h264.feed(data, off, len)
+    override fun onH264(data: ByteArray, off: Int, len: Int) {
+        snapshots.noteH264()
+        h264.feed(data, off, len)
+    }
 
-    override fun onJpeg(data: ByteArray, off: Int, len: Int) = jpegView.submit(data, off, len)
+    override fun onJpeg(data: ByteArray, off: Int, len: Int) {
+        snapshots.noteJpeg(data, off, len)
+        jpegView.submit(data, off, len)
+    }
+
+    /** Saves the current camera frame (without any of the on-screen controls) to Photos. */
+    private fun takeSnapshot() {
+        if (snapshotBusy) return
+        if (!snapshots.hasVideo()) {
+            Toast.makeText(this, "No camera picture yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+        snapshotBusy = true
+        snapshots.take(surfaceView, videoWidth, videoHeight) { uri, err ->
+            snapshotBusy = false
+            if (uri == null) {
+                Toast.makeText(this, err ?: "Snapshot failed", Toast.LENGTH_SHORT).show()
+                return@take
+            }
+            shutter.play(MediaActionSound.SHUTTER_CLICK)
+            flash.animate().cancel()
+            flash.alpha = 0.8f
+            flash.animate().alpha(0f).setDuration(300).start()
+            Toast.makeText(this, "Saved to Photos › LHCar", Toast.LENGTH_SHORT).show()
+            log("snapshot saved: $uri")
+        }
+    }
 
     /**
      * Same behaviour as the original: send every 70 ms while a stick (or the controller) is in use, and for
@@ -300,6 +347,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         when (a) {
             ControllerAction.TOGGLE_SPEED -> toggleSpeed()
             ControllerAction.OPEN_SETTINGS -> openSettings()
+            ControllerAction.SNAPSHOT -> takeSnapshot()
             ControllerAction.EMERGENCY_STOP -> Unit // handled inside GamepadInput
         }
     }
@@ -369,6 +417,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         bar.addView(speedButton)
         bar.addView(smallButton("Log") { logView.visibility = if (logView.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
         bar.addView(smallButton("WiFi") { showWifiPicker() })
+        bar.addView(smallButton("📷") { takeSnapshot() })
         bar.addView(smallButton("⚙") { openSettings() })
         root.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
 
@@ -387,6 +436,9 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         root.addView(steering, FrameLayout.LayoutParams(dp(260), dp(130), Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dp(36); bottomMargin = dp(30)
         })
+
+        flash = View(this).apply { setBackgroundColor(Color.WHITE); alpha = 0f; isClickable = false }
+        root.addView(flash, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         setContentView(root)
     }
