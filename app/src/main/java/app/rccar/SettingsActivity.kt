@@ -127,6 +127,11 @@ class SettingsActivity : Activity() {
             settings.flipVideo = it
         }
 
+        section("Touch controls")
+        toggle("Right-hand mode", "Throttle on the right, steering on the left", settings.rightHandMode) {
+            settings.rightHandMode = it
+        }
+
         section("Driving")
         slider("Max throttle", "Limits top speed for all controls (touch and controller)", 20, 100, 10,
             settings.throttleLimit, { "$it %" }) { settings.throttleLimit = it }

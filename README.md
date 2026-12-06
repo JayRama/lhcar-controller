@@ -23,7 +23,8 @@ adb install -r lhcar-controller-<version>.apk
 1. Turn the car on and open the app. Allow the Location / Nearby devices permission, which Android requires before an app can list WiFi networks.
 2. Pick the car's WiFi from the list (likely car networks are marked 🚗). Android shows a "connect to device" dialog; tap Connect.
    The app remembers the network, so next time it connects by itself.
-3. Left stick: forward/back. Right stick: steering. **Speed** toggles slow/fast.
+3. Left stick: forward/back. Right stick: steering (swap them with **Settings → Right-hand mode**).
+   **Speed** toggles slow/fast.
    **WiFi** picks a different network. **Log** shows what the app is doing, which helps if something isn't working.
 
 ### Game controller

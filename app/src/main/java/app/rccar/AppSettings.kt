@@ -41,6 +41,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("flip_video", false)
         set(v) = prefs.edit().putBoolean("flip_video", v).apply()
 
+    /** On-screen sticks swapped: throttle on the right, steering on the left. */
+    var rightHandMode: Boolean
+        get() = prefs.getBoolean("right_hand_mode", false)
+        set(v) = prefs.edit().putBoolean("right_hand_mode", v).apply()
+
     val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 
     companion object {

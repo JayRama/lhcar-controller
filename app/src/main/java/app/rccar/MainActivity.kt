@@ -341,6 +341,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         gamepad.mixer.tuning = settings.tuning
         gamepad.buttons = settings.buttons
         throttleLimit = settings.throttleLimit
+        placeSticks(swapped = settings.rightHandMode)
         val t = VideoTransform(flip = settings.flipVideo)
         videoView.transform = t
         jpegView.transform = t
@@ -427,18 +428,27 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         root.addView(logView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP).apply { topMargin = dp(48) })
 
         throttle = JoystickView(this, horizontal = false, label = "GO")
-        root.addView(throttle, FrameLayout.LayoutParams(dp(120), dp(240), Gravity.BOTTOM or Gravity.START).apply {
-            leftMargin = dp(36); bottomMargin = dp(20)
-        })
+        root.addView(throttle)
         steering = JoystickView(this, horizontal = true, label = "STEER")
-        root.addView(steering, FrameLayout.LayoutParams(dp(260), dp(130), Gravity.BOTTOM or Gravity.END).apply {
-            rightMargin = dp(36); bottomMargin = dp(30)
-        })
+        root.addView(steering)
+        placeSticks(swapped = false)
 
         flash = View(this).apply { setBackgroundColor(Color.WHITE); alpha = 0f; isClickable = false }
         root.addView(flash, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         setContentView(root)
+    }
+
+    /** Throttle bottom-left and steering bottom-right, or the other way round in right-hand mode. */
+    private fun placeSticks(swapped: Boolean) {
+        val throttleSide = if (swapped) Gravity.END else Gravity.START
+        val steerSide = if (swapped) Gravity.START else Gravity.END
+        throttle.layoutParams = FrameLayout.LayoutParams(dp(120), dp(240), Gravity.BOTTOM or throttleSide).apply {
+            marginStart = dp(36); marginEnd = dp(36); bottomMargin = dp(20)
+        }
+        steering.layoutParams = FrameLayout.LayoutParams(dp(260), dp(130), Gravity.BOTTOM or steerSide).apply {
+            marginStart = dp(36); marginEnd = dp(36); bottomMargin = dp(30)
+        }
     }
 
     private fun smallButton(text: String, onClick: () -> Unit) = Button(this).apply {
