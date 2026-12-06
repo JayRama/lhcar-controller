@@ -8,7 +8,9 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -24,6 +26,9 @@ import android.widget.Toast
 import app.rccar.proto.ButtonMap
 import app.rccar.proto.ControlLayout
 import app.rccar.proto.ControllerAction
+import app.rccar.proto.ControllerAxes
+import app.rccar.proto.limitThrottle
+import app.rccar.ui.MeterView
 
 /**
  * Settings, built in code like the rest of the app. Works with touch and with a game controller
@@ -33,6 +38,13 @@ class SettingsActivity : Activity() {
     private lateinit var settings: AppSettings
     private lateinit var content: LinearLayout
     private val buttonRows = HashMap<ControllerAction, TextView>()
+
+    // Live controller test: a private GamepadInput that only watches (it never drives the car).
+    private val testInput = GamepadInput(onChange = { updateTest() }, onAction = { a -> lastButton(a.title) })
+    private lateinit var testDevice: TextView
+    private lateinit var testButton: TextView
+    private lateinit var steerMeter: MeterView
+    private lateinit var throttleMeter: MeterView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +85,18 @@ class SettingsActivity : Activity() {
     }
 
     private fun build() {
+        section("Test your controller")
+        val test = card()
+        testDevice = label("", 15f)
+        test.addView(testDevice)
+        steerMeter = MeterView(this, "Steering")
+        throttleMeter = MeterView(this, "Throttle")
+        test.addView(steerMeter, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        test.addView(throttleMeter, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        testButton = label("Press a button…", 13f).apply { setTextColor(DIM) }
+        test.addView(testButton)
+        updateTestDevice()
+
         section("Game controller")
         choice(
             "Layout",
@@ -101,6 +125,62 @@ class SettingsActivity : Activity() {
         section("Driving")
         slider("Max throttle", "Limits top speed for all controls (touch and controller)", 20, 100, 10,
             settings.throttleLimit, { "$it %" }) { settings.throttleLimit = it }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateTestDevice()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        testInput.reset()
+    }
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (ev.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
+            applyTestSettings()
+            testInput.onMotion(ev)
+            updateTestDevice(ev.device)
+        }
+        return super.dispatchGenericMotionEvent(ev) // still lets the stick move focus
+    }
+
+    override fun dispatchKeyEvent(ev: KeyEvent): Boolean {
+        if (ev.action == KeyEvent.ACTION_DOWN && ev.repeatCount == 0 && KeyEvent.isGamepadButton(ev.keyCode)) {
+            applyTestSettings()
+            val action = testInput.buttons.actionFor(ev.keyCode)
+            lastButton(ButtonMap.keyName(ev.keyCode) + (action?.let { " → ${it.title}" } ?: ""))
+        }
+        return super.dispatchKeyEvent(ev) // A / B / D-pad keep navigating Settings
+    }
+
+    /** The test shows exactly what driving would do with the settings as they are right now. */
+    private fun applyTestSettings() {
+        testInput.mixer.layout = settings.controlLayout
+        testInput.mixer.tuning = settings.tuning
+        testInput.buttons = settings.buttons
+    }
+
+    private fun updateTest() {
+        steerMeter.show(testInput.steer)
+        throttleMeter.show(limitThrottle(testInput.throttle, settings.throttleLimit))
+    }
+
+    private fun lastButton(text: String) {
+        testButton.text = "Last button: $text"
+    }
+
+    private fun updateTestDevice(dev: InputDevice? = null) {
+        val d = dev ?: InputDevice.getDeviceIds().asSequence().mapNotNull { InputDevice.getDevice(it) }
+            .firstOrNull { GamepadInput.isGamepad(it) }
+        testDevice.text = if (d == null) {
+            "No controller connected. Pair one in Android's Bluetooth settings."
+        } else {
+            val m = ControllerAxes.detect(d.motionRanges.map { it.axis }.toSet(), d.vendorId)
+            val trig = if (m.analogTriggers) "analog triggers" else "digital L2 / R2"
+            "🎮  ${d.name}  ·  $trig"
+        }
     }
 
     /** One action: name on the left, current button on the right; select it to press a new button. */

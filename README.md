@@ -48,6 +48,9 @@ Every button action (speed, emergency stop, open settings) can be moved to anoth
 **Settings → Controller buttons**. Settings also has invert steering / throttle, a steering-response curve (gentler around the centre) and a
 **Max throttle** limit that applies to touch and controller alike.
 
+**Test your controller** at the top of Settings shows live steering / throttle bars and the last button
+pressed, using the current settings, so you can check a new pad without the car.
+
 A finger on an on-screen stick overrides the controller for that axis. If the controller disconnects, the car stops.
 
 ### Why it should stay connected
