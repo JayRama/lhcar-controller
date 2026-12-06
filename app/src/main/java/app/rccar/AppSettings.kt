@@ -56,6 +56,11 @@ class AppSettings(context: Context) {
         get() = prefs.getInt("speed_levels", 2).coerceIn(2, 3)
         set(v) = prefs.edit().putInt("speed_levels", v).apply()
 
+    /** Side-by-side picture for a phone VR headset (on-screen controls hidden). */
+    var vrMode: Boolean
+        get() = prefs.getBoolean("vr_mode", false)
+        set(v) = prefs.edit().putBoolean("vr_mode", v).apply()
+
     val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 
     companion object {

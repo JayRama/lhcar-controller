@@ -129,6 +129,13 @@ class SettingsActivity : Activity() {
             settings.flipVideo = it
         }
 
+        toggle(
+            "VR headset view",
+            "Side-by-side picture for a phone VR headset. On-screen controls are hidden, so drive with a " +
+                "controller; Start / Options comes back here.",
+            settings.vrMode,
+        ) { settings.vrMode = it }
+
         section("Touch controls")
         toggle("Right-hand mode", "Throttle on the right, steering on the left", settings.rightHandMode) {
             settings.rightHandMode = it

@@ -78,6 +78,9 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     @Volatile private var videoHeight = 0
     private var snapshotBusy = false
     private var zoom = 1f
+    private lateinit var topBar: LinearLayout
+    private lateinit var exitVr: Button
+    @Volatile private var lastVideoIsH264 = false
     private lateinit var tilt: TiltInput
     private lateinit var tiltButton: Button
     @Volatile private var tiltOn = false
@@ -295,11 +298,13 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     }
 
     override fun onH264(data: ByteArray, off: Int, len: Int) {
+        lastVideoIsH264 = true
         snapshots.noteH264()
         h264.feed(data, off, len)
     }
 
     override fun onJpeg(data: ByteArray, off: Int, len: Int) {
+        lastVideoIsH264 = false
         snapshots.noteJpeg(data, off, len)
         jpegView.submit(data, off, len)
     }
@@ -390,9 +395,20 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     }
 
     private fun applyVideoTransform() {
-        val t = VideoTransform(flip = settings.flipVideo, zoom = zoom)
+        val vr = settings.vrMode
+        val t = VideoTransform(flip = settings.flipVideo, zoom = zoom, stereo = vr)
         videoView.transform = t
         jpegView.transform = t
+        // H.264 frames are copied into the JPEG view, which draws them once per eye.
+        val wasVr = videoView.onFrame != null
+        videoView.onFrame = if (vr) { v -> if (lastVideoIsH264) jpegView.showFrom(v) } else null
+        if (wasVr && !vr && lastVideoIsH264) jpegView.clear()
+        // Headset: nothing but the picture (drive with a controller; Start opens Settings).
+        val controls = if (vr) View.GONE else View.VISIBLE
+        topBar.visibility = controls
+        throttle.visibility = controls
+        steering.visibility = controls
+        exitVr.visibility = if (vr) View.VISIBLE else View.GONE
     }
 
     /** Tilt-to-steer on/off (the on-screen steering stick and the controller still take over when used). */
@@ -483,6 +499,14 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         bar.addView(smallButton("📷") { takeSnapshot() })
         bar.addView(smallButton("⚙") { openSettings() })
         root.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
+        topBar = bar
+        exitVr = smallButton("✕ VR") {
+            settings.vrMode = false
+            applyVideoTransform()
+        }.apply { alpha = 0.6f; visibility = View.GONE }
+        root.addView(exitVr, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(8); rightMargin = dp(8)
+        })
 
         logView = TextView(this).apply {
             setTextColor(0xFFB0FFB0.toInt()); textSize = 11f; typeface = Typeface.MONOSPACE

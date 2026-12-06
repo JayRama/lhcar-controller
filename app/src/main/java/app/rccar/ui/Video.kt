@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
@@ -210,19 +211,48 @@ class JpegView(context: Context) : View(context) {
         postInvalidate()
     }
 
+    private var copied: Bitmap? = null
+
+    /** Shows the current frame of an H.264 [view] here (UI thread), so it can be drawn in stereo. */
+    fun showFrom(view: TextureView) {
+        if (view.width <= 0 || view.height <= 0) return
+        var b = copied
+        if (b == null || b.width != view.width || b.height != view.height) {
+            b = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            copied = b
+        }
+        view.getBitmap(b)
+        synchronized(lock) { shown = b }
+        invalidate()
+    }
+
     fun shutdown() {
         running = false
         synchronized(lock) { lock.notifyAll() }
     }
 
     override fun onDraw(canvas: Canvas) {
+        val t = transform
+        if (t.stereo) canvas.drawColor(Color.BLACK) // hide the H.264 view underneath
         val bmp = synchronized(lock) { shown } ?: return
-        val s = minOf(width.toFloat() / bmp.width, height.toFloat() / bmp.height)
+        if (!t.stereo) return drawFitted(canvas, bmp, 0, width, height)
+        val half = width / 2
+        for (eye in 0..1) {
+            canvas.save()
+            canvas.clipRect(eye * half, 0, (eye + 1) * half, height)
+            canvas.translate((eye * half).toFloat(), 0f)
+            drawFitted(canvas, bmp, 0, half, height)
+            canvas.restore()
+        }
+    }
+
+    private fun drawFitted(canvas: Canvas, bmp: Bitmap, x: Int, vw: Int, vh: Int) {
+        val s = minOf(vw.toFloat() / bmp.width, vh.toFloat() / bmp.height)
         val w = (bmp.width * s).toInt()
         val h = (bmp.height * s).toInt()
-        dst.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
+        dst.set(x + (vw - w) / 2, (vh - h) / 2, x + (vw + w) / 2, (vh + h) / 2)
         canvas.save()
-        canvas.concat(transform.matrix(width.toFloat(), height.toFloat()))
+        canvas.concat(transform.matrix(vw.toFloat(), vh.toFloat()))
         canvas.drawBitmap(bmp, null, dst, paint)
         canvas.restore()
     }
@@ -230,9 +260,10 @@ class JpegView(context: Context) : View(context) {
 
 /**
  * How the picture is shown: [flip] turns it 180° (for cameras mounted upside down), [zoom] magnifies
- * it about the centre. Shared by both video views so MJPEG and H.264 cars behave the same.
+ * it about the centre, [stereo] shows it twice side by side for a phone VR headset.
+ * Shared by both video views so MJPEG and H.264 cars behave the same.
  */
-data class VideoTransform(val flip: Boolean = false, val zoom: Float = 1f) {
+data class VideoTransform(val flip: Boolean = false, val zoom: Float = 1f, val stereo: Boolean = false) {
     /** Matrix for a view of [w] x [h] showing the picture fitted to the whole view. */
     fun matrix(w: Float, h: Float): Matrix = Matrix().apply {
         if (zoom != 1f) postScale(zoom, zoom, w / 2, h / 2)
@@ -274,7 +305,12 @@ class H264View(context: Context, private val decoder: H264Decoder) : TextureView
         return true
     }
 
-    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+    /** Called on the UI thread after each new frame (used to copy frames into the VR view). */
+    var onFrame: ((TextureView) -> Unit)? = null
+
+    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+        onFrame?.invoke(this)
+    }
 }
 
 /** Centers its single child at a fixed aspect ratio, as large as fits. */

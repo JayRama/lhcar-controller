@@ -49,6 +49,9 @@ D-pad keep working in every layout.
 **X / □** (or the 📷 button) saves a snapshot of the camera picture, without any of the on-screen controls,
 to Photos → *Pictures/LHCar*.
 
+**Settings → Video → VR headset view** shows the picture side by side for a phone VR headset and hides the
+on-screen controls; drive with a controller (Start / Options gets back to Settings).
+
 **RB / R1** and **LB / L1** zoom the picture in and out (or pinch on the screen; double-tap to reset).
 
 Every button action (speed, emergency stop, open settings, snapshot, zoom) can be moved to another button in
