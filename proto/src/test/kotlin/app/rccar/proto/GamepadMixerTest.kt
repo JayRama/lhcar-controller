@@ -121,6 +121,25 @@ class GamepadMixerTest {
         assertEquals(-100f, m.throttle, 0f)
     }
 
+    @Test fun invertAndExpo() {
+        val m = mixer().apply { tuning = ControlTuning(invertSteer = true, invertThrottle = true) }
+        m.setAxis(Axis.STICK_X, 1f)
+        m.setAxis(Axis.RIGHT_TRIGGER, 1f)
+        assertEquals(-100f, m.steer, 0.01f)
+        assertEquals(-100f, m.throttle, 0.01f)
+        m.tuning = ControlTuning(steerExpo = 1f)
+        m.setAxis(Axis.STICK_X, 0.56f) // 0.5 after dead zone -> 0.125 on a full cubic
+        assertEquals(12.5f, m.steer, 0.5f)
+        m.setAxis(Axis.STICK_X, 1f)
+        assertEquals(100f, m.steer, 0.01f) // full lock still reachable
+    }
+
+    @Test fun throttleLimit() {
+        assertEquals(60f, limitThrottle(100f, 60), 0.001f)
+        assertEquals(-60f, limitThrottle(-100f, 60), 0.001f)
+        assertEquals(10f, limitThrottle(100f, 0), 0.001f) // never below 10 %
+    }
+
     @Test fun nanIsNeutral() {
         val m = mixer()
         m.setAxis(Axis.STICK_X, Float.NaN)

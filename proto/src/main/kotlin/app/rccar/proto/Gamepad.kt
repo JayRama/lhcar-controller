@@ -10,6 +10,30 @@ enum class ControlLayout(val title: String, val description: String) {
 }
 
 /**
+ * Response tuning for the controller.
+ * [steerExpo] 0 = linear; up to 1 = gentler around the centre (cubic curve) for finer steering.
+ */
+data class ControlTuning(
+    val invertSteer: Boolean = false,
+    val invertThrottle: Boolean = false,
+    val steerExpo: Float = 0f,
+) {
+    fun steer(v: Float) = expo(v, steerExpo) * (if (invertSteer) -1f else 1f)
+    fun throttle(v: Float) = v * (if (invertThrottle) -1f else 1f)
+
+    companion object {
+        /** Blend of linear and cubic; keeps 0 → 0 and ±1 → ±1. */
+        fun expo(v: Float, e: Float): Float {
+            val k = e.coerceIn(0f, 1f)
+            return (1f - k) * v + k * v * v * v
+        }
+    }
+}
+
+/** Caps throttle to [limitPercent] of full (all inputs: touch and controller). */
+fun limitThrottle(v: Float, limitPercent: Int): Float = v * limitPercent.coerceIn(10, 100) / 100f
+
+/**
  * Turns raw game-controller inputs into steering / throttle on the same -100..100 scale as the
  * on-screen sticks (right / forward positive). Plain Kotlin so it can be unit-tested; the app feeds
  * it from Android input events.
@@ -25,6 +49,9 @@ class GamepadMixer(private val clock: () -> Long = System::currentTimeMillis) {
     enum class Axis { STICK_X, STICK_Y, RIGHT_X, RIGHT_Y, HAT_X, RIGHT_TRIGGER, LEFT_TRIGGER }
 
     var layout = ControlLayout.TRIGGERS
+        set(v) { field = v; recompute() }
+
+    var tuning = ControlTuning()
         set(v) { field = v; recompute() }
 
     @Volatile var steer = 0f
@@ -107,8 +134,8 @@ class GamepadMixer(private val clock: () -> Long = System::currentTimeMillis) {
         }
         val t = if (abs(stickThrottle) > abs(trig)) stickThrottle else trig
         if (stopped && s == 0f && t == 0f) stopped = false
-        val newSteer = if (stopped) 0f else s * 100f
-        val newThrottle = if (stopped) 0f else t * 100f
+        val newSteer = if (stopped) 0f else tuning.steer(s) * 100f
+        val newThrottle = if (stopped) 0f else tuning.throttle(t) * 100f
         if (newSteer != 0f || newThrottle != 0f || steer != 0f || throttle != 0f) lastActiveAt = clock()
         val changed = newSteer != steer || newThrottle != throttle
         steer = newSteer

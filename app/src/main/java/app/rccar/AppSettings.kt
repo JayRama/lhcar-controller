@@ -2,6 +2,7 @@ package app.rccar
 
 import android.content.Context
 import app.rccar.proto.ControlLayout
+import app.rccar.proto.ControlTuning
 
 /** User settings, stored in SharedPreferences. Read them again in onStart/onResume to pick up changes. */
 class AppSettings(context: Context) {
@@ -11,6 +12,26 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_LAYOUT, null)?.let { n -> ControlLayout.values().firstOrNull { it.name == n } }
             ?: ControlLayout.TRIGGERS
         set(v) = prefs.edit().putString(KEY_LAYOUT, v.name).apply()
+
+    var invertSteer: Boolean
+        get() = prefs.getBoolean("invert_steer", false)
+        set(v) = prefs.edit().putBoolean("invert_steer", v).apply()
+
+    var invertThrottle: Boolean
+        get() = prefs.getBoolean("invert_throttle", false)
+        set(v) = prefs.edit().putBoolean("invert_throttle", v).apply()
+
+    /** 0 = linear .. 100 = gentlest around the centre. */
+    var steerResponse: Int
+        get() = prefs.getInt("steer_response", 0)
+        set(v) = prefs.edit().putInt("steer_response", v).apply()
+
+    /** Max throttle, percent of full (applies to touch and controller). */
+    var throttleLimit: Int
+        get() = prefs.getInt("throttle_limit", 100)
+        set(v) = prefs.edit().putInt("throttle_limit", v).apply()
+
+    val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 
     companion object {
         private const val KEY_LAYOUT = "controller_layout"

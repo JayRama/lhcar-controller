@@ -15,6 +15,8 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import app.rccar.proto.ControlLayout
 
@@ -73,6 +75,14 @@ class SettingsActivity : Activity() {
             description = { it.description },
             current = settings.controlLayout,
         ) { settings.controlLayout = it }
+        toggle("Invert steering", null, settings.invertSteer) { settings.invertSteer = it }
+        toggle("Invert throttle", null, settings.invertThrottle) { settings.invertThrottle = it }
+        slider("Steering response", "Higher = gentler around the centre for finer control", 0, 100, 10,
+            settings.steerResponse, { if (it == 0) "Linear" else "$it %" }) { settings.steerResponse = it }
+
+        section("Driving")
+        slider("Max throttle", "Limits top speed for all controls (touch and controller)", 20, 100, 10,
+            settings.throttleLimit, { "$it %" }) { settings.throttleLimit = it }
     }
 
     // ---- building blocks --------------------------------------------------------------------
@@ -113,6 +123,47 @@ class SettingsActivity : Activity() {
             rb.setOnCheckedChangeListener { _, checked -> if (checked) onPick(options[i]) }
         }
         card.addView(group)
+    }
+
+    internal fun toggle(title: String, summary: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+        val card = card()
+        card.addView(Switch(this).apply {
+            text = if (summary == null) title else "$title\n$summary"
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            isChecked = checked
+            setPadding(0, dp(6), 0, dp(6))
+            setOnCheckedChangeListener { _, v -> onChange(v) }
+        })
+    }
+
+    /** Slider with [step]; the D-pad / stick moves it one step at a time when focused. */
+    internal fun slider(
+        title: String, summary: String?, min: Int, max: Int, step: Int, value: Int,
+        format: (Int) -> String, onChange: (Int) -> Unit,
+    ) {
+        val card = card()
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        head.addView(label(title), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val valueText = label(format(value)).apply { setTextColor(ACCENT) }
+        head.addView(valueText)
+        card.addView(head)
+        if (summary != null) card.addView(label(summary, 13f).apply { setTextColor(DIM) })
+        card.addView(SeekBar(this).apply {
+            this.max = (max - min) / step
+            progress = (value.coerceIn(min, max) - min) / step
+            keyProgressIncrement = 1
+            setPadding(dp(8), dp(12), dp(8), dp(4))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
+                    val v = min + p * step
+                    valueText.text = format(v)
+                    onChange(v)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) {}
+            })
+        })
     }
 
     internal fun card(): LinearLayout {

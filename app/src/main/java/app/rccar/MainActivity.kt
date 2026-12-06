@@ -34,6 +34,7 @@ import app.rccar.proto.ChipDetector
 import app.rccar.proto.Logger
 import app.rccar.proto.VideoSink
 import app.rccar.proto.WlFrame
+import app.rccar.proto.limitThrottle
 import app.rccar.ui.AspectFrame
 import app.rccar.ui.H264Decoder
 import app.rccar.ui.JoystickView
@@ -72,6 +73,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private var carIp: String? = null
     private var wifiText = ""
     @Volatile private var speedLevel = 0
+    @Volatile private var throttleLimit = 100
     private var started = false
     private var foreground = false
     private val logLines = ArrayDeque<String>()
@@ -275,7 +277,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
             val active = throttle.touching || steering.touching ||
                 now - maxOf(throttle.releasedAt, steering.releasedAt) < 3000 || gamepad.isActive(now)
             val steer = if (steering.touching) steering.value else gamepad.steer
-            val thr = if (throttle.touching) throttle.value else gamepad.throttle
+            val thr = limitThrottle(if (throttle.touching) throttle.value else gamepad.throttle, throttleLimit)
             if (active) d.sendControl(WlFrame.build(steer, thr, 0f, speedLevel))
         }
     }
@@ -289,6 +291,8 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     /** Picks up changes made in [SettingsActivity]. */
     private fun applySettings() {
         gamepad.mixer.layout = settings.controlLayout
+        gamepad.mixer.tuning = settings.tuning
+        throttleLimit = settings.throttleLimit
     }
 
     private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))

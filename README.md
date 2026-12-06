@@ -44,6 +44,9 @@ That's the default **Triggers (GTA style)** layout. **⚙ Settings** (or Start /
 **Twin stick** (left stick drives, right stick steers, like an RC transmitter) and **Single stick**; the triggers and
 D-pad keep working in every layout.
 
+Settings also has invert steering / throttle, a steering-response curve (gentler around the centre) and a
+**Max throttle** limit that applies to touch and controller alike.
+
 A finger on an on-screen stick overrides the controller for that axis. If the controller disconnects, the car stops.
 
 ### Why it should stay connected
