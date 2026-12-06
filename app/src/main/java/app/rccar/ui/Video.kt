@@ -229,12 +229,13 @@ class JpegView(context: Context) : View(context) {
 }
 
 /**
- * How the picture is shown: [flip] turns it 180° (for cameras mounted upside down).
- * Shared by both video views so MJPEG and H.264 cars behave the same.
+ * How the picture is shown: [flip] turns it 180° (for cameras mounted upside down), [zoom] magnifies
+ * it about the centre. Shared by both video views so MJPEG and H.264 cars behave the same.
  */
-data class VideoTransform(val flip: Boolean = false) {
+data class VideoTransform(val flip: Boolean = false, val zoom: Float = 1f) {
     /** Matrix for a view of [w] x [h] showing the picture fitted to the whole view. */
     fun matrix(w: Float, h: Float): Matrix = Matrix().apply {
+        if (zoom != 1f) postScale(zoom, zoom, w / 2, h / 2)
         if (flip) postRotate(180f, w / 2, h / 2)
     }
 }

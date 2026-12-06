@@ -14,9 +14,11 @@ import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.util.TypedValue
+import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -36,6 +38,7 @@ import app.rccar.proto.VideoSink
 import app.rccar.proto.ControllerAction
 import app.rccar.proto.SpeedLevels
 import app.rccar.proto.WlFrame
+import app.rccar.proto.Zoom
 import app.rccar.proto.limitThrottle
 import app.rccar.proto.trimSteer
 import app.rccar.ui.AspectFrame
@@ -74,6 +77,8 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     @Volatile private var videoWidth = 0
     @Volatile private var videoHeight = 0
     private var snapshotBusy = false
+    private var zoom = 1f
+    private lateinit var zoomBadge: TextView
 
     private val h264 = H264Decoder(
         onSize = { w, h ->
@@ -350,9 +355,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         if (speedLevel >= speedLevels) speedLevel = speedLevels - 1
         showSpeed()
         placeSticks(swapped = settings.rightHandMode)
-        val t = VideoTransform(flip = settings.flipVideo)
-        videoView.transform = t
-        jpegView.transform = t
+        applyVideoTransform()
     }
 
     private fun onControllerAction(a: ControllerAction) {
@@ -360,8 +363,24 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
             ControllerAction.TOGGLE_SPEED -> toggleSpeed()
             ControllerAction.OPEN_SETTINGS -> openSettings()
             ControllerAction.SNAPSHOT -> takeSnapshot()
+            ControllerAction.ZOOM_IN -> setZoom(Zoom.stepIn(zoom))
+            ControllerAction.ZOOM_OUT -> setZoom(Zoom.stepOut(zoom))
             ControllerAction.EMERGENCY_STOP -> Unit // handled inside GamepadInput
         }
+    }
+
+    /** Digital zoom (pinch on the picture, or the controller's zoom buttons); double-tap resets. */
+    private fun setZoom(z: Float) {
+        zoom = Zoom.clamp(z)
+        applyVideoTransform()
+        zoomBadge.text = Zoom.label(zoom)
+        zoomBadge.visibility = if (zoom > 1.01f) View.VISIBLE else View.GONE
+    }
+
+    private fun applyVideoTransform() {
+        val t = VideoTransform(flip = settings.flipVideo, zoom = zoom)
+        videoView.transform = t
+        jpegView.transform = t
     }
 
     private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
@@ -415,6 +434,13 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
 
         jpegView = JpegView(this)
         root.addView(jpegView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        val pinch = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(d: ScaleGestureDetector): Boolean { setZoom(zoom * d.scaleFactor); return true }
+        })
+        val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(e: MotionEvent): Boolean { setZoom(1f); return true }
+        })
+        jpegView.setOnTouchListener { _, e -> pinch.onTouchEvent(e); taps.onTouchEvent(e); true }
 
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -444,6 +470,14 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         steering = JoystickView(this, horizontal = true, label = "STEER")
         root.addView(steering)
         placeSticks(swapped = false)
+
+        zoomBadge = TextView(this).apply {
+            setTextColor(Color.WHITE); textSize = 14f; visibility = View.GONE
+            setBackgroundColor(0x66000000); setPadding(dp(10), dp(4), dp(10), dp(4))
+        }
+        root.addView(zoomBadge, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(52)
+        })
 
         flash = View(this).apply { setBackgroundColor(Color.WHITE); alpha = 0f; isClickable = false }
         root.addView(flash, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))

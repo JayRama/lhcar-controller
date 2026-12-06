@@ -48,7 +48,9 @@ D-pad keep working in every layout.
 **X / □** (or the 📷 button) saves a snapshot of the camera picture, without any of the on-screen controls,
 to Photos → *Pictures/LHCar*.
 
-Every button action (speed, emergency stop, open settings, snapshot) can be moved to another button in
+**RB / R1** and **LB / L1** zoom the picture in and out (or pinch on the screen; double-tap to reset).
+
+Every button action (speed, emergency stop, open settings, snapshot, zoom) can be moved to another button in
 **Settings → Controller buttons**. Settings also has invert steering / throttle, a steering-response curve (gentler around the centre) and a
 **Max throttle** limit that applies to touch and controller alike.
 

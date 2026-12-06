@@ -6,6 +6,8 @@ enum class ControllerAction(val title: String) {
     EMERGENCY_STOP("Emergency stop"),
     OPEN_SETTINGS("Open settings"),
     SNAPSHOT("Take snapshot"),
+    ZOOM_IN("Zoom in"),
+    ZOOM_OUT("Zoom out"),
 }
 
 /**
@@ -63,6 +65,8 @@ class ButtonMap(bindings: Map<ControllerAction, Int> = DEFAULTS) {
             ControllerAction.EMERGENCY_STOP to KEYCODE_BUTTON_B,
             ControllerAction.OPEN_SETTINGS to KEYCODE_BUTTON_START,
             ControllerAction.SNAPSHOT to KEYCODE_BUTTON_X,
+            ControllerAction.ZOOM_IN to KEYCODE_BUTTON_R1,
+            ControllerAction.ZOOM_OUT to KEYCODE_BUTTON_L1,
         )
 
         /** D-pad and L2/R2 drive the car; the Xbox / PS button belongs to the system. */

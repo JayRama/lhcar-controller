@@ -19,7 +19,8 @@ class ButtonMapTest {
         assertEquals(ControllerAction.EMERGENCY_STOP, m.actionFor(KEYCODE_BUTTON_B))
         assertEquals(ControllerAction.OPEN_SETTINGS, m.actionFor(KEYCODE_BUTTON_START))
         assertEquals(ControllerAction.SNAPSHOT, m.actionFor(ButtonMap.KEYCODE_BUTTON_X))
-        assertNull(m.actionFor(KEYCODE_BUTTON_R1))
+        assertEquals(ControllerAction.ZOOM_IN, m.actionFor(KEYCODE_BUTTON_R1))
+        assertNull(m.actionFor(ButtonMap.KEYCODE_BUTTON_THUMBL))
     }
 
     @Test fun assigningTakesTheButtonFromAnotherAction() {
