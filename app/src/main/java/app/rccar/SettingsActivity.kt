@@ -27,7 +27,9 @@ import app.rccar.proto.ButtonMap
 import app.rccar.proto.ControlLayout
 import app.rccar.proto.ControllerAction
 import app.rccar.proto.ControllerAxes
+import app.rccar.proto.MAX_TRIM
 import app.rccar.proto.limitThrottle
+import app.rccar.proto.trimSteer
 import app.rccar.ui.MeterView
 
 /**
@@ -133,6 +135,9 @@ class SettingsActivity : Activity() {
         }
 
         section("Driving")
+        slider("Steering trim", "If the car pulls to one side when going straight, nudge it the other way",
+            -MAX_TRIM, MAX_TRIM, 2, settings.steerTrim,
+            { if (it == 0) "Centre" else if (it < 0) "${-it} % left" else "$it % right" }) { settings.steerTrim = it }
         slider("Max throttle", "Limits top speed for all controls (touch and controller)", 20, 100, 10,
             settings.throttleLimit, { "$it %" }) { settings.throttleLimit = it }
     }
@@ -173,7 +178,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun updateTest() {
-        steerMeter.show(testInput.steer)
+        steerMeter.show(trimSteer(testInput.steer, settings.steerTrim))
         throttleMeter.show(limitThrottle(testInput.throttle, settings.throttleLimit))
     }
 

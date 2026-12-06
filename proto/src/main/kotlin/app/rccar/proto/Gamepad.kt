@@ -157,3 +157,8 @@ class GamepadMixer(private val clock: () -> Long = System::currentTimeMillis) {
         }
     }
 }
+
+/** Adds a steering trim (percent, for a car that drifts to one side) and clamps to -100..100. */
+fun trimSteer(v: Float, trimPercent: Int): Float = (v + trimPercent.coerceIn(-MAX_TRIM, MAX_TRIM)).coerceIn(-100f, 100f)
+
+const val MAX_TRIM = 30

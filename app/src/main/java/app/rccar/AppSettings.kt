@@ -46,6 +46,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("right_hand_mode", false)
         set(v) = prefs.edit().putBoolean("right_hand_mode", v).apply()
 
+    /** Steering offset in percent (-30..30) for a car that drifts to one side. */
+    var steerTrim: Int
+        get() = prefs.getInt("steer_trim", 0)
+        set(v) = prefs.edit().putInt("steer_trim", v).apply()
+
     val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 
     companion object {

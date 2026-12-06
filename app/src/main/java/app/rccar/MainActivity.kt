@@ -36,6 +36,7 @@ import app.rccar.proto.VideoSink
 import app.rccar.proto.ControllerAction
 import app.rccar.proto.WlFrame
 import app.rccar.proto.limitThrottle
+import app.rccar.proto.trimSteer
 import app.rccar.ui.AspectFrame
 import app.rccar.ui.H264Decoder
 import app.rccar.ui.H264View
@@ -88,6 +89,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private var wifiText = ""
     @Volatile private var speedLevel = 0
     @Volatile private var throttleLimit = 100
+    @Volatile private var steerTrim = 0
     private var started = false
     private var foreground = false
     private val logLines = ArrayDeque<String>()
@@ -323,7 +325,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
             val now = System.currentTimeMillis()
             val active = throttle.touching || steering.touching ||
                 now - maxOf(throttle.releasedAt, steering.releasedAt) < 3000 || gamepad.isActive(now)
-            val steer = if (steering.touching) steering.value else gamepad.steer
+            val steer = trimSteer(if (steering.touching) steering.value else gamepad.steer, steerTrim)
             val thr = limitThrottle(if (throttle.touching) throttle.value else gamepad.throttle, throttleLimit)
             if (active) d.sendControl(WlFrame.build(steer, thr, 0f, speedLevel))
         }
@@ -341,6 +343,7 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
         gamepad.mixer.tuning = settings.tuning
         gamepad.buttons = settings.buttons
         throttleLimit = settings.throttleLimit
+        steerTrim = settings.steerTrim
         placeSticks(swapped = settings.rightHandMode)
         val t = VideoTransform(flip = settings.flipVideo)
         videoView.transform = t
