@@ -3,6 +3,8 @@ package app.rccar
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import app.rccar.proto.ButtonMap
+import app.rccar.proto.ControllerAction
 import app.rccar.proto.ControllerAxes
 import app.rccar.proto.GamepadMixer
 import app.rccar.proto.GamepadMixer.Axis
@@ -11,15 +13,18 @@ import kotlin.math.max
 /**
  * Feeds Android game-controller events (Xbox, PlayStation, 8BitDo and generic HID pads) into a
  * [GamepadMixer]. Which axes carry the right stick and triggers is worked out per device by
- * [ControllerAxes]. Y / Triangle toggles speed, Start / Options opens Settings. Every gamepad key event is consumed, so the controller
- * can't press on-screen buttons or send Back (B / Circle would otherwise close the app).
+ * [ControllerAxes]. Buttons trigger actions through a user-editable [ButtonMap] (defaults: Y / Triangle
+ * toggles speed, B / Circle stops, Start / Options opens Settings). Every gamepad key event is consumed,
+ * so the controller can't press on-screen buttons or send Back (B / Circle would otherwise close the app).
  */
 class GamepadInput(
-    private val onToggleSpeed: () -> Unit,
     private val onChange: () -> Unit,
-    private val onOpenSettings: () -> Unit = {},
+    /** Called on the input thread for button actions other than the emergency stop (handled here). */
+    private val onAction: (ControllerAction) -> Unit,
 ) {
     val mixer = GamepadMixer()
+
+    @Volatile var buttons = ButtonMap()
 
     val steer get() = mixer.steer
     val throttle get() = mixer.throttle
@@ -67,16 +72,18 @@ class GamepadInput(
         if (!fromPad || e.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return false
         val down = e.action == KeyEvent.ACTION_DOWN
         val digitalTriggers = !mappingFor(e.device).analogTriggers
-        val changed = when (e.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_Y -> { if (down && e.repeatCount == 0) onToggleSpeed(); false }
-            KeyEvent.KEYCODE_BUTTON_B -> down && mixer.emergencyStop()
-            KeyEvent.KEYCODE_BUTTON_START -> { if (down && e.repeatCount == 0) onOpenSettings(); false }
-            KeyEvent.KEYCODE_DPAD_LEFT -> mixer.setDpadX(if (down) -1f else 0f)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> mixer.setDpadX(if (down) 1f else 0f)
-            // Pads without analog triggers send L2/R2 as buttons; analog pads send both, so ignore the keys there.
-            KeyEvent.KEYCODE_BUTTON_R2 -> digitalTriggers && mixer.setTriggerButton(Axis.RIGHT_TRIGGER, down)
-            KeyEvent.KEYCODE_BUTTON_L2 -> digitalTriggers && mixer.setTriggerButton(Axis.LEFT_TRIGGER, down)
-            else -> false
+        val action = buttons.actionFor(e.keyCode)
+        val changed = when {
+            action == ControllerAction.EMERGENCY_STOP -> down && mixer.emergencyStop()
+            action != null -> { if (down && e.repeatCount == 0) onAction(action); false }
+            else -> when (e.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> mixer.setDpadX(if (down) -1f else 0f)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> mixer.setDpadX(if (down) 1f else 0f)
+                // Pads without analog triggers send L2/R2 as buttons; analog pads send both, so ignore the keys there.
+                KeyEvent.KEYCODE_BUTTON_R2 -> digitalTriggers && mixer.setTriggerButton(Axis.RIGHT_TRIGGER, down)
+                KeyEvent.KEYCODE_BUTTON_L2 -> digitalTriggers && mixer.setTriggerButton(Axis.LEFT_TRIGGER, down)
+                else -> false
+            }
         }
         if (changed) onChange()
         return true

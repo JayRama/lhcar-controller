@@ -1,6 +1,7 @@
 package app.rccar
 
 import android.content.Context
+import app.rccar.proto.ButtonMap
 import app.rccar.proto.ControlLayout
 import app.rccar.proto.ControlTuning
 
@@ -30,6 +31,10 @@ class AppSettings(context: Context) {
     var throttleLimit: Int
         get() = prefs.getInt("throttle_limit", 100)
         set(v) = prefs.edit().putInt("throttle_limit", v).apply()
+
+    var buttons: ButtonMap
+        get() = ButtonMap.parse(prefs.getString("buttons", null))
+        set(v) = prefs.edit().putString("buttons", v.serialize()).apply()
 
     val tuning get() = ControlTuning(invertSteer, invertThrottle, steerResponse / 100f)
 

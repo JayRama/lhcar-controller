@@ -33,6 +33,7 @@ import app.rccar.proto.CarDriver
 import app.rccar.proto.ChipDetector
 import app.rccar.proto.Logger
 import app.rccar.proto.VideoSink
+import app.rccar.proto.ControllerAction
 import app.rccar.proto.WlFrame
 import app.rccar.proto.limitThrottle
 import app.rccar.ui.AspectFrame
@@ -80,12 +81,11 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private val logger = Logger { log(it) }
 
     private val gamepad: GamepadInput = GamepadInput(
-        onToggleSpeed = { runOnUiThread { toggleSpeed() } },
         onChange = {
             steering.showExternal(gamepad.steer)
             throttle.showExternal(gamepad.throttle)
         },
-        onOpenSettings = { runOnUiThread { openSettings() } },
+        onAction = { a -> runOnUiThread { onControllerAction(a) } },
     )
     private lateinit var settings: AppSettings
     private val inputDevices = object : InputManager.InputDeviceListener {
@@ -292,7 +292,16 @@ class MainActivity : Activity(), WifiLink.Listener, VideoSink {
     private fun applySettings() {
         gamepad.mixer.layout = settings.controlLayout
         gamepad.mixer.tuning = settings.tuning
+        gamepad.buttons = settings.buttons
         throttleLimit = settings.throttleLimit
+    }
+
+    private fun onControllerAction(a: ControllerAction) {
+        when (a) {
+            ControllerAction.TOGGLE_SPEED -> toggleSpeed()
+            ControllerAction.OPEN_SETTINGS -> openSettings()
+            ControllerAction.EMERGENCY_STOP -> Unit // handled inside GamepadInput
+        }
     }
 
     private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))

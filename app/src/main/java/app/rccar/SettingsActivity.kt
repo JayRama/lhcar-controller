@@ -1,12 +1,14 @@
 package app.rccar
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -18,7 +20,10 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
+import app.rccar.proto.ButtonMap
 import app.rccar.proto.ControlLayout
+import app.rccar.proto.ControllerAction
 
 /**
  * Settings, built in code like the rest of the app. Works with touch and with a game controller
@@ -27,6 +32,7 @@ import app.rccar.proto.ControlLayout
 class SettingsActivity : Activity() {
     private lateinit var settings: AppSettings
     private lateinit var content: LinearLayout
+    private val buttonRows = HashMap<ControllerAction, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,10 +86,78 @@ class SettingsActivity : Activity() {
         slider("Steering response", "Higher = gentler around the centre for finer control", 0, 100, 10,
             settings.steerResponse, { if (it == 0) "Linear" else "$it %" }) { settings.steerResponse = it }
 
+        section("Controller buttons")
+        val card = card()
+        for (a in ControllerAction.values()) card.addView(buttonRow(a))
+        card.addView(Button(this).apply {
+            text = "Reset buttons to defaults"
+            isAllCaps = false
+            setOnClickListener { settings.buttons = ButtonMap(); refreshButtons() }
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(6) })
+        card.addView(label("D-pad and the triggers always drive; the Xbox / PS button belongs to the system.", 13f)
+            .apply { setTextColor(DIM); setPadding(0, dp(6), 0, 0) })
+        refreshButtons()
+
         section("Driving")
         slider("Max throttle", "Limits top speed for all controls (touch and controller)", 20, 100, 10,
             settings.throttleLimit, { "$it %" }) { settings.throttleLimit = it }
     }
+
+    /** One action: name on the left, current button on the right; select it to press a new button. */
+    private fun buttonRow(action: ControllerAction): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(12), dp(4), dp(12))
+            isFocusable = true
+            isClickable = true
+            background = getDrawable(android.R.drawable.list_selector_background)
+            setOnClickListener { assignButton(action) }
+        }
+        row.addView(label(action.title), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val value = label("").apply { setTextColor(ACCENT) }
+        buttonRows[action] = value
+        row.addView(value)
+        return row
+    }
+
+    private fun refreshButtons() {
+        val map = settings.buttons
+        for ((a, tv) in buttonRows) tv.text = ButtonMap.keyName(map.keyFor(a))
+    }
+
+    private fun assignButton(action: ControllerAction) {
+        val dlg = AlertDialog.Builder(this)
+            .setTitle(action.title)
+            .setMessage("Press a button on the controller…")
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Clear") { _, _ ->
+                settings.buttons = settings.buttons.apply { clear(action) }
+                refreshButtons()
+            }
+            .create()
+        dlg.setOnKeyListener { d, code, ev ->
+            if (!isControllerButton(code)) return@setOnKeyListener false // D-pad still moves focus to Cancel
+            if (ev.action != KeyEvent.ACTION_DOWN || ev.repeatCount != 0) return@setOnKeyListener true
+            val map = settings.buttons
+            val taken = map.actionFor(code)
+            if (!map.assign(action, code)) {
+                Toast.makeText(this, "${ButtonMap.keyName(code)} is used for driving", Toast.LENGTH_SHORT).show()
+            } else {
+                settings.buttons = map
+                if (taken != null && taken != action) {
+                    Toast.makeText(this, "${taken.title} is now unassigned", Toast.LENGTH_SHORT).show()
+                }
+                refreshButtons()
+                d.dismiss()
+            }
+            true
+        }
+        dlg.show()
+    }
+
+    private fun isControllerButton(code: Int) =
+        KeyEvent.isGamepadButton(code) && code != KeyEvent.KEYCODE_BUTTON_MODE
 
     // ---- building blocks --------------------------------------------------------------------
 
